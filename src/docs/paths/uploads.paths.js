@@ -64,6 +64,10 @@ export default {
         required: true,
         content: {
           "multipart/form-data": {
+            example: {
+              file: "dni.pdf",
+              documentType: "DNI"
+            },
             schema: {
               type: "object",
               required: ["file", "documentType"],
@@ -107,6 +111,9 @@ export default {
         required: true,
         content: {
           "multipart/form-data": {
+            example: {
+              file: "comprobante.pdf"
+            },
             schema: {
               type: "object",
               required: ["file"],

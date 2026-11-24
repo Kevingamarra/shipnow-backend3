@@ -101,3 +101,28 @@ test("La documentación de usuarios exige autenticación y documentType", () => 
   assert.ok(operation.responses["401"]);
   assert.ok(operation.responses["403"]);
 });
+
+test("Las cargas incluyen ejemplos concretos de multipart/form-data", () => {
+  const userUpload =
+    swaggerSpec.paths["/api/users/{id}/documents"]
+      .post.requestBody.content["multipart/form-data"];
+
+  const orderUpload =
+    swaggerSpec.paths["/api/orders/{id}/proof"]
+      .post.requestBody.content["multipart/form-data"];
+
+  assert.deepEqual(userUpload.example, {
+    file: "dni.pdf",
+    documentType: "DNI"
+  });
+
+  assert.ok(
+    userUpload.schema.properties.documentType.enum.includes(
+      userUpload.example.documentType
+    )
+  );
+
+  assert.deepEqual(orderUpload.example, {
+    file: "comprobante.pdf"
+  });
+});

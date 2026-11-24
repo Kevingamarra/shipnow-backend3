@@ -806,45 +806,47 @@ Implementar pruebas funcionales automatizadas sobre la API REST de ShipNow media
 - Mocha: ejecución y organización de pruebas funcionales.
 - Chai: aserciones sobre respuestas y datos.
 - Supertest: solicitudes HTTP directamente sobre la aplicación Express.
-- MongoDB Atlas: base de datos de pruebas aislada.
+- mongodb-memory-server: instancia temporal de MongoDB con Replica Set.
 - node:test: pruebas independientes de la especificación Swagger.
 
 ## Entorno de pruebas
 
-Las pruebas funcionales utilizan un entorno separado del desarrollo mediante el archivo local `.env.test` y la base de datos MongoDB `shipnow_test`.
+Las pruebas funcionales utilizan una instancia temporal de MongoDB
+administrada mediante mongodb-memory-server.
 
-Para configurar el entorno, copiar la plantilla:
+No es necesario disponer de una cuenta de MongoDB Atlas, instalar
+MongoDB manualmente ni configurar archivos .env o .env.test para testing.
 
-```bash
-cp .env.test.example .env.test
-```
+El script scripts/runFunctionalTests.js inicia automáticamente un
+Replica Set de un nodo con soporte para transacciones.
 
-Editar `.env.test` y reemplazar los valores de ejemplo por los correspondientes al entorno de testing.
+### Configuración automática
 
-### Variables de entorno
-
-| Variable | Descripción |
+| Variable | Valor utilizado durante testing |
 | --- | --- |
-| NODE_ENV | Debe ser `test` |
-| PORT | Puerto reservado para testing, por ejemplo `4001` |
-| MONGODB_URI | Conexión a MongoDB con base `shipnow_test` |
-| JWT_SECRET | Clave JWT exclusiva para testing |
-| JWT_EXPIRES_IN | Duración del token, por ejemplo `1h` |
-| MAIL_HOST | Servidor SMTP, si se utiliza |
-| MAIL_PORT | Puerto SMTP, si se utiliza |
-| MAIL_USER | Usuario SMTP, si se utiliza |
-| MAIL_PASS | Contraseña SMTP, si se utiliza |
-| MAIL_FROM | Remitente de correo, si se utiliza |
+| NODE_ENV | test |
+| PORT | 4001 |
+| MONGODB_URI | URI local generada automáticamente |
+| JWT_SECRET | Clave aleatoria exclusiva para cada ejecución |
+| JWT_EXPIRES_IN | 1h |
+| Base de datos | shipnow_test |
 
-Los archivos `.env` y `.env.test` están excluidos del repositorio mediante `.gitignore`. La plantilla `.env.test.example` no contiene credenciales reales y puede versionarse.
+Las variables de correo se inicializan vacías en el entorno de testing.
 
-La utilidad `tests/helpers/testDatabase.js` verifica que `NODE_ENV=test` y que la conexión utilice exclusivamente la base `shipnow_test`.
+La utilidad tests/helpers/testDatabase.js verifica que:
 
-Los tests crean datos controlados, incluidos usuarios y productos de prueba para los pedidos, y eliminan los documentos generados mediante hooks de limpieza.
+- NODE_ENV sea test.
+- La conexión utilice el protocolo mongodb.
+- El servidor de MongoDB sea local (127.0.0.1).
+- La base de datos sea exclusivamente shipnow_test.
 
-No se utilizan datos cargados manualmente ni se ejecuta `dropDatabase()`.
+Mocha establece una conexión compartida mediante
+tests/helpers/globalSetup.js y la cierra al finalizar.
 
-Para probar el endpoint seed se requiere una instancia de MongoDB compatible con transacciones.
+Los tests generan sus propios datos y realizan la limpieza correspondiente.
+No se utilizan datos cargados manualmente ni se ejecuta dropDatabase().
+
+Al finalizar la suite, el ejecutor detiene la instancia temporal de MongoDB.
 
 ## Endpoints funcionales de pedidos
 
@@ -902,45 +904,51 @@ Ejemplo de actualización:
 
 ## Ejecutar las pruebas
 
-Instalar las dependencias:
+### Requisitos
 
-```bash
-npm install
-```
+- Node.js 22.
+- npm.
+- Conexión a Internet para instalar las dependencias y descargar
+  el binario de MongoDB durante la instalación o primera ejecución.
 
-Configurar previamente `.env.test` utilizando `.env.test.example` y una base MongoDB exclusiva para testing.
+Desde una copia del repositorio:
 
-Ejecutar la suite completa:
-
-```bash
+~~~bash
+npm ci
 npm test
-```
+~~~
 
-Este comando ejecuta consecutivamente las pruebas funcionales con Mocha, Chai y Supertest y las pruebas de Swagger con node:test.
+No es necesario iniciar el servidor Express manualmente ni configurar
+credenciales de MongoDB.
+
+El comando npm test ejecuta las pruebas funcionales con Mocha,
+Chai y Supertest, seguidas por las pruebas de Swagger con node:test.
 
 También pueden ejecutarse por separado:
 
-```bash
+~~~bash
 npm run test:functional
 npm run test:swagger
-```
+~~~
 
-## Resultados verificados
+## Resultados de testing
 
-- 29 pruebas funcionales aprobadas.
-- 5 pruebas de Swagger aprobadas.
-- 34 pruebas automatizadas aprobadas en total.
-- Validación de respuestas exitosas, errores HTTP y formato de respuesta.
-- Datos controlados con preparación y limpieza automática.
-- Entorno de testing separado del entorno de desarrollo.
+- 44 pruebas funcionales.
+- 9 pruebas de Swagger.
+- 53 pruebas automatizadas en total.
+- Validación de respuestas exitosas y errores HTTP.
+- Persistencia de datos y transacciones de MongoDB.
+- Autenticación y autorización.
+- Carga, validación y limpieza de archivos.
+- Entorno temporal independiente de la base de desarrollo.
 
-Para comprobar la repetibilidad de la suite:
+Para comprobar la repetibilidad:
 
-```bash
+~~~bash
 npm test && npm test
-```
+~~~
 
-Ambas ejecuciones deben finalizar correctamente sin limpiar manualmente la base de datos.
+Cada ejecución inicia su propia instancia temporal de MongoDB.
 
 ## Documentación OpenAPI
 
@@ -1072,18 +1080,40 @@ Con el servidor iniciado, consultar:
 
 http://localhost:4000/api/docs/
 
-La documentación incluye los formularios multipart, tipos de documento, permisos y respuestas HTTP.
+La documentación incluye los formularios multipart, tipos de documento,
+permisos, respuestas HTTP y ejemplos concretos de solicitudes.
+
+| Endpoint | Archivo de ejemplo | documentType |
+| --- | --- | --- |
+| POST /api/users/{id}/documents | dni.pdf | DNI |
+| POST /api/orders/{id}/proof | comprobante.pdf | No requerido |
+
+Los nombres de archivo son ilustrativos. Desde Swagger UI se debe
+seleccionar un archivo real mediante el campo file.
+
+Los ejemplos también se verifican mediante una prueba automatizada
+de la especificación OpenAPI.
 
 ## Pruebas automatizadas
 
-Las pruebas funcionales están en `tests/functional/uploads.test.js` y verifican cargas exitosas, persistencia, formatos, tamaño, autenticación, autorización y limpieza de archivos rechazados.
+Las pruebas funcionales se encuentran en tests/functional/uploads.test.js.
 
-El entorno de pruebas utiliza exclusivamente MongoDB `shipnow_test` y las validaciones de `tests/helpers/testDatabase.js`.
+El módulo incluye 15 casos funcionales que verifican:
 
-### Ejecutar las pruebas del módulo
+- Carga exitosa de documentos y comprobantes.
+- Persistencia de metadatos en MongoDB.
+- Validación de MIME y firma binaria.
+- Restricción de tamaño máximo de 5 MB.
+- Validación de campos y tipos de documento.
+- Rechazo de usuarios y pedidos inexistentes.
+- Autenticación y autorización.
+- Limpieza de archivos ante solicitudes rechazadas.
+- Limpieza de archivos ante fallos simulados de persistencia.
+
+### Ejecutar las pruebas funcionales
 
 ~~~bash
-node --env-file=.env.test ./node_modules/mocha/bin/mocha.js tests/functional/uploads.test.js --timeout 15000
+npm run test:functional
 ~~~
 
 ### Ejecutar las pruebas Swagger
@@ -1098,7 +1128,10 @@ npm run test:swagger
 npm test
 ~~~
 
-El total previsto es de 50 pruebas automatizadas, incluyendo los módulos anteriores.
+La suite completa contiene 53 pruebas: 44 funcionales y 9 de Swagger.
+
+El entorno se configura automáticamente mediante mongodb-memory-server,
+sin necesidad de credenciales externas ni archivos de entorno para testing.
 
 ## Consideraciones para producción
 
@@ -1107,40 +1140,3 @@ El total previsto es de 50 pruebas automatizadas, incluyendo los módulos anteri
 - Evaluar almacenamiento externo y políticas de retención.
 - Incorporar análisis antivirus y controles adicionales.
 - Establecer límites de almacenamiento por usuario.
-
-
-## Configuración automática del entorno de testing
-
-El proyecto incorpora un script `pretest` que se ejecuta automáticamente antes de `npm test`.
-
-Al ejecutar `npm test`:
-
-1. Si `.env.test` no existe, se genera a partir de `.env.test.example`.
-2. Se comprueba que estén configuradas las variables obligatorias.
-3. Se verifica que `NODE_ENV=test`.
-4. Se valida que `MONGODB_URI` apunte exclusivamente a la base `shipnow_test`.
-5. Si la configuración es válida, comienza la suite automatizada.
-
-La plantilla no contiene credenciales reales. Después de clonar el repositorio, es necesario configurar una URI válida de MongoDB para testing. Si falta alguna variable, el script muestra un mensaje indicando qué corregir.
-
-El script no sobrescribe un archivo `.env.test` existente.
-
-### Conexión MongoDB compartida
-
-Mocha utiliza `tests/helpers/globalSetup.js` para abrir una única conexión a MongoDB antes de ejecutar las pruebas funcionales y cerrarla al finalizar.
-
-Los archivos individuales conservan las verificaciones de seguridad y la limpieza de los datos que generan.
-
-### Ejecutar las pruebas
-
-~~~bash
-npm test
-~~~
-
-### Verificar la repetibilidad
-
-~~~bash
-npm test && npm test
-~~~
-
-Cada ejecución debe completar 42 pruebas funcionales y 8 pruebas Swagger, sin intervención manual entre ambas.
