@@ -1,42 +1,78 @@
+import { parsePagination } from "../utils/pagination.js";
 import eventsRepository from "../repositories/events.repository.js";
 import { EVENT_STATUS, ROLES } from "../constants/index.js";
 import { createHttpError } from "../utils/httpError.js";
 
 class EventsService {
-  async getAll(query) {
+  async getAll(query = {}) {
+    const { page, limit } = parsePagination(query);
     const filters = {};
 
-    if (query.status) {
+    if (query.status !== undefined) {
+      if (!Object.values(EVENT_STATUS).includes(query.status)) {
+        throw createHttpError(
+          400, "El estado del evento no es valido", "BAD_REQUEST"
+        );
+      }
+
       filters.status = query.status;
     }
 
-    if (query.category) {
-      filters.category = query.category;
-    }
+    for (const field of ["category", "location"]) {
+      if (query[field] !== undefined) {
+        const value = query[field];
 
-    if (query.location) {
-      filters.location = query.location;
-    }
+        if (typeof value !== "string" ||
+            !value.trim() || value.length > 150) {
+          throw createHttpError(
+            400, "Filtro invalido: " + field, "BAD_REQUEST"
+          );
+        }
 
-    if (query.dateFrom || query.dateTo) {
-      filters.date = {};
-
-      if (query.dateFrom) {
-        filters.date.$gte = new Date(query.dateFrom);
-      }
-
-      if (query.dateTo) {
-        filters.date.$lte = new Date(query.dateTo);
+        filters[field] = value.trim();
       }
     }
 
-    const options = {
-      page: Number(query.page) || 1,
-      limit: Number(query.limit) || 10,
-      sort: query.sort || "date"
-    };
+    for (const [field, operator] of [
+      ["dateFrom", "$gte"],
+      ["dateTo", "$lte"]
+    ]) {
+      if (query[field] !== undefined) {
+        const value = query[field];
 
-    return await eventsRepository.getAll(filters, options);
+        if (typeof value !== "string" ||
+            !value.trim() ||
+            Number.isNaN(new Date(value).getTime())) {
+          throw createHttpError(
+            400, "Fecha invalida: " + field, "BAD_REQUEST"
+          );
+        }
+
+        filters.date ??= {};
+        filters.date[operator] = new Date(value);
+      }
+    }
+
+    if (filters.date?.$gte && filters.date?.$lte &&
+        filters.date.$gte > filters.date.$lte) {
+      throw createHttpError(
+        400, "El rango de fechas no es valido", "BAD_REQUEST"
+      );
+    }
+
+    const sort = query.sort === undefined ? "date" : query.sort;
+
+    if (!["date", "price", "title", "capacity",
+          "createdAt", "updatedAt", "category",
+          "location", "status"].includes(sort)) {
+      throw createHttpError(
+        400, "El ordenamiento no es valido", "BAD_REQUEST"
+      );
+    }
+
+    return await eventsRepository.getAll(
+      filters, { page, limit, sort }
+    );
   }
 
   async getById(id) {

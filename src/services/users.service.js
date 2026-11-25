@@ -9,6 +9,11 @@ import {
   deleteUploadedFile
 } from "./files.service.js";
 import usersRepository from "../repositories/users.repository.js";
+import { ROLES } from "../constants/index.js";
+import {
+  parsePagination,
+  buildPagination
+} from "../utils/pagination.js";
 
 class UsersService {
 
@@ -52,16 +57,37 @@ class UsersService {
     }
   }
 
-  async getAll() {
-    const users = await usersRepository.getAll();
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+    const filters = {};
 
-    if (!Array.isArray(users)) {
-      const error = new Error("No se pudo obtener el listado de usuarios");
-      error.status = 500;
-      throw error;
+    if (query.role !== undefined) {
+      if (
+        typeof query.role !== "string" ||
+        !Object.values(ROLES).includes(query.role)
+      ) {
+        throw createHttpError(
+          400,
+          "El rol del usuario no es válido",
+          "BAD_REQUEST"
+        );
+      }
+
+      filters.role = query.role;
     }
 
-    return users;
+    const { users, total } = await usersRepository.getAll(
+      filters,
+      pagination
+    );
+
+    return {
+      payload: users,
+      pagination: buildPagination({
+        ...pagination,
+        total
+      })
+    };
   }
 }
 

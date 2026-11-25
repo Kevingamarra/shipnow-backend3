@@ -20,11 +20,15 @@ export const createTicket = async (req, res, next) => {
 
 export const getMyTickets = async (req, res, next) => {
   try {
-    const tickets = await ticketsService.getMyTickets(req.user.id);
+    const result = await ticketsService.getMyTickets(
+      req.user.id,
+      req.query
+    );
 
     res.json({
       status: "success",
-      payload: tickets.map(ticketDTO)
+      payload: result.payload.map(ticketDTO),
+      pagination: result.pagination
     });
   } catch (error) {
     next(error);
@@ -33,14 +37,16 @@ export const getMyTickets = async (req, res, next) => {
 
 export const getEventTickets = async (req, res, next) => {
   try {
-    const tickets = await ticketsService.getEventTickets(
+    const result = await ticketsService.getEventTickets(
       req.params.eid,
-      req.user
+      req.user,
+      req.query
     );
 
     res.json({
       status: "success",
-      payload: tickets.map(ticketDTO)
+      payload: result.payload.map(ticketDTO),
+      pagination: result.pagination
     });
   } catch (error) {
     next(error);

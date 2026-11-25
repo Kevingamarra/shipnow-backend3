@@ -4,33 +4,33 @@ import mocksService from "../services/mocks.service.js";
 const removePasswords = (users) =>
   users.map(({ password, ...user }) => user);
 
-export const getMockUsers = (req, res, next) => {
+export const getMockUsers = async (req, res, next) => {
   try {
     const qty = mocksService.validateQty(req.query.qty);
 
     res.json({
       status: "success",
-      payload: removePasswords(mocksService.generateUsers(qty))
+      payload: removePasswords(await mocksService.generateUsers(qty))
     });
   } catch (error) {
     next(error);
   }
 };
 
-export const getMockDrivers = (req, res, next) => {
+export const getMockDrivers = async (req, res, next) => {
   try {
     const qty = mocksService.validateQty(req.query.qty);
 
     res.json({
       status: "success",
-      payload: removePasswords(mocksService.generateDrivers(qty))
+      payload: removePasswords(await mocksService.generateDrivers(qty))
     });
   } catch (error) {
     next(error);
   }
 };
 
-export const getMockOrders = (req, res, next) => {
+export const getMockOrders = async (req, res, next) => {
   try {
     const qty = mocksService.validateQty(req.query.qty);
 
@@ -50,7 +50,7 @@ export const getMockOrders = (req, res, next) => {
   }
 };
 
-export const getMockDeliveries = (req, res, next) => {
+export const getMockDeliveries = async (req, res, next) => {
   try {
     const qty = mocksService.validateQty(req.query.qty);
 

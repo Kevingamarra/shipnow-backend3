@@ -28,19 +28,19 @@ const randomItem = (array) =>
 const uniqueId = () =>
   `${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
 
-export const generateMockUser = () => ({
+export const generateMockUser = async () => ({
   first_name: randomItem(names),
   last_name: randomItem(lastNames),
   email: `user${uniqueId()}@test.com`,
-  password: createHash("123456"),
+  password: await createHash("123456"),
   role: ROLES.USER
 });
 
-export const generateMockDriver = () => ({
+export const generateMockDriver = async () => ({
   first_name: randomItem(names),
   last_name: randomItem(lastNames),
   email: `driver${uniqueId()}@test.com`,
-  password: createHash("123456"),
+  password: await createHash("123456"),
   role: ROLES.DRIVER
 });
 

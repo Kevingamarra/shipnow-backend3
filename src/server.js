@@ -1,3 +1,4 @@
+import { initializeUploads } from "./config/uploads.config.js";
 import app from "./app.js";
 import connectDB from "./config/db.js";
 import env from "./config/env.config.js";
@@ -7,6 +8,7 @@ const PORT = env.PORT;
 
 const startServer = async () => {
   try {
+    await initializeUploads();
     await connectDB();
 
     app.listen(PORT, () => {

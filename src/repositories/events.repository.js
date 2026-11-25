@@ -9,13 +9,16 @@ class EventsRepository {
     } = options;
 
     const skip = (page - 1) * limit;
-    const total = await Event.countDocuments(filters);
 
-    const data = await Event.find(filters)
-      .sort({ [sort]: 1 })
-      .skip(skip)
-      .limit(limit)
-      .populate("organizer", "first_name last_name email");
+    const [data, total] = await Promise.all([
+      Event.find(filters)
+        .sort({ [sort]: 1, _id: 1 })
+        .skip(skip)
+        .limit(limit)
+        .populate("organizer", "first_name last_name email")
+        .lean(),
+      Event.countDocuments(filters)
+    ]);
 
     return {
       data,

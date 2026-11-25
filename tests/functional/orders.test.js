@@ -189,4 +189,168 @@ describe("Pedidos - pruebas funcionales", function () {
     expect(response.status).to.equal(400);
     expect(response.body).to.include({ status: "error", code: "BAD_REQUEST" });
   });
+
+  it("Aplica paginación predeterminada de pedidos", async function () {
+    const res = await api.get("/api/orders");
+    expect(res.status).to.equal(200);
+    expect(res.body.pagination).to.include({ page: 1, limit: 10 });
+    expect(res.body.payload.length).to.be.at.most(10);
+    expect(res.body.pagination.total).to.equal(
+      await Order.countDocuments({})
+    );
+    expect(res.body.pagination.totalPages).to.equal(
+      Math.ceil(res.body.pagination.total / 10)
+    );
+  });
+
+  it("Respeta el límite personalizado de pedidos", async function () {
+    const res = await api.get("/api/orders?page=1&limit=1");
+    expect(res.status).to.equal(200);
+    expect(res.body.payload).to.have.lengthOf(1);
+    expect(res.body.pagination).to.include({
+      page: 1, limit: 1, hasPrevPage: false
+    });
+  });
+
+  it("Devuelve pedidos diferentes entre páginas", async function () {
+    const extra = await Order.create({
+      user: userId,
+      products: [{ product: productId, quantity: 1 }],
+      total: 750,
+      priority: "LOW",
+      status: "PENDING"
+    });
+
+    createdIds.push(extra._id);
+
+    const first = await api.get("/api/orders?page=1&limit=1");
+    const second = await api.get("/api/orders?page=2&limit=1");
+
+    expect(first.status).to.equal(200);
+    expect(second.status).to.equal(200);
+    expect(first.body.payload).to.have.lengthOf(1);
+    expect(second.body.payload).to.have.lengthOf(1);
+    expect(first.body.payload[0]._id).not.to.equal(
+      second.body.payload[0]._id
+    );
+    expect(first.body.pagination.hasNextPage).to.equal(true);
+    expect(second.body.pagination.hasPrevPage).to.equal(true);
+  });
+
+  it("Filtra pedidos por estado", async function () {
+    const res = await api.get("/api/orders?status=CONFIRMED");
+    expect(res.status).to.equal(200);
+    expect(res.body.payload).not.to.be.empty;
+    expect(res.body.payload.every(o => o.status === "CONFIRMED")).to.equal(true);
+    expect(res.body.pagination.total).to.equal(
+      await Order.countDocuments({ status: "CONFIRMED" })
+    );
+  });
+
+  it("Filtra pedidos por prioridad", async function () {
+    const res = await api.get("/api/orders?priority=HIGH");
+    expect(res.status).to.equal(200);
+    expect(res.body.payload).not.to.be.empty;
+    expect(res.body.payload.every(o => o.priority === "HIGH")).to.equal(true);
+    expect(res.body.pagination.total).to.equal(
+      await Order.countDocuments({ priority: "HIGH" })
+    );
+  });
+
+
+  it("Filtra pedidos por usuario", async function () {
+    const res = await api.get("/api/orders")
+      .query({ user: userId.toString() });
+
+    expect(res.status).to.equal(200);
+    expect(res.body.payload).not.to.be.empty;
+    expect(res.body.payload.every(
+      o => o.user === userId.toString()
+    )).to.equal(true);
+
+    expect(res.body.pagination.total).to.equal(
+      await Order.countDocuments({ user: userId })
+    );
+  });
+
+  it("Combina filtros de pedidos correctamente", async function () {
+    const res = await api.get("/api/orders").query({
+      status: "CONFIRMED",
+      priority: "HIGH",
+      user: userId.toString(),
+      page: 1,
+      limit: 5
+    });
+
+    expect(res.status).to.equal(200);
+    expect(res.body.payload).not.to.be.empty;
+
+    for (const order of res.body.payload) {
+      expect(order.status).to.equal("CONFIRMED");
+      expect(order.priority).to.equal("HIGH");
+      expect(order.user).to.equal(userId.toString());
+    }
+
+    expect(res.body.pagination).to.include({ page: 1, limit: 5 });
+    expect(res.body.pagination.total).to.equal(
+      await Order.countDocuments({
+        status: "CONFIRMED",
+        priority: "HIGH",
+        user: userId
+      })
+    );
+  });
+
+  it("Rechaza parámetros de paginación inválidos en pedidos", async function () {
+    for (const query of [
+      { page: "0" },
+      { page: "-1" },
+      { page: "1.5" },
+      { page: "10001" },
+      { limit: "0" },
+      { limit: "-1" },
+      { limit: "abc" },
+      { limit: "101" }
+    ]) {
+      const res = await api.get("/api/orders").query(query);
+      expect(res.status).to.equal(400);
+      expect(res.body.code).to.equal("BAD_REQUEST");
+    }
+  });
+
+  it("Rechaza filtros inválidos de pedidos", async function () {
+    for (const query of [
+      { status: "DESCONOCIDO" },
+      { priority: "URGENTE" },
+      { user: "id-invalido" }
+    ]) {
+      const res = await api.get("/api/orders").query(query);
+      expect(res.status).to.equal(400);
+      expect(res.body.code).to.equal("BAD_REQUEST");
+    }
+  });
+
+  it("Excluye datos innecesarios del listado de pedidos", async function () {
+    const res = await api.get("/api/orders");
+
+    expect(res.status).to.equal(200);
+    expect(res.body.payload).not.to.be.empty;
+
+    for (const order of res.body.payload) {
+      expect(order).to.have.all.keys(
+        "_id", "user", "status", "priority",
+        "total", "createdAt", "updatedAt"
+      );
+
+      expect(order).not.to.have.property("products");
+      expect(order).not.to.have.property("proofs");
+      expect(order).not.to.have.property("__v");
+    }
+
+    const detail = await api.get("/api/orders/" + orderId);
+    expect(detail.status).to.equal(200);
+    expect(detail.body.payload.products).to.be.an("array");
+    expect(detail.body.payload.proofs).to.be.an("array");
+  });
+
 });

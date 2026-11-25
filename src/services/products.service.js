@@ -1,53 +1,74 @@
+import { parsePagination, buildPagination } from "../utils/pagination.js";
 import productsRepository from "../repositories/products.repository.js";
 import { createHttpError } from "../utils/httpError.js";
 
 class ProductsService {
-  async getAll(query) {
-    let { limit = 10, page = 1, sort, query: category } = query;
+  async getAll(query = {}) {
+    const { page, limit } = parsePagination(query);
+    const { sort, query: category } = query;
 
-    limit = parseInt(limit, 10);
-    page = parseInt(page, 10);
-
-    if (!Number.isInteger(limit) || limit < 1 ||
-        !Number.isInteger(page) || page < 1) {
+    if (sort !== undefined && !["asc", "desc"].includes(sort)) {
       throw createHttpError(
         400,
-        "Los datos enviados no son válidos",
-        "VALIDATION_ERROR"
+        "El ordenamiento debe ser asc o desc",
+        "BAD_REQUEST"
+      );
+    }
+
+    if (category !== undefined &&
+        (typeof category !== "string" ||
+         !category.trim() ||
+         category.length > 100)) {
+      throw createHttpError(
+        400,
+        "La categoría no es válida",
+        "BAD_REQUEST"
       );
     }
 
     const filter = {};
 
-    if (category) {
-      filter.category = category;
+    if (category !== undefined) {
+      filter.category = category.trim();
     }
 
-    const sortOption = {};
-
-    if (sort === "asc") sortOption.price = 1;
-    if (sort === "desc") sortOption.price = -1;
+    const sortOption = sort
+      ? { price: sort === "asc" ? 1 : -1, _id: 1 }
+      : { _id: 1 };
 
     const { products, totalProducts } =
       await productsRepository.getAll(
-        filter,
-        sortOption,
-        page,
-        limit
+        filter, sortOption, page, limit
       );
 
-    const totalPages = Math.ceil(totalProducts / limit);
+    const pagination = buildPagination({
+      page, limit, total: totalProducts
+    });
+
+    const buildLink = targetPage => {
+      const params = new URLSearchParams({
+        page: String(targetPage),
+        limit: String(limit)
+      });
+
+      if (sort) params.set("sort", sort);
+      if (category !== undefined) {
+        params.set("query", category.trim());
+      }
+
+      return "/api/products?" + params.toString();
+    };
 
     return {
       payload: products,
-      totalPages,
-      prevPage: page > 1 ? page - 1 : null,
-      nextPage: page < totalPages ? page + 1 : null,
+      totalPages: pagination.totalPages,
+      prevPage: pagination.hasPrevPage ? page - 1 : null,
+      nextPage: pagination.hasNextPage ? page + 1 : null,
       page,
-      hasPrevPage: page > 1,
-      hasNextPage: page < totalPages,
-      prevLink: page > 1 ? `/api/products?page=${page - 1}` : null,
-      nextLink: page < totalPages ? `/api/products?page=${page + 1}` : null
+      hasPrevPage: pagination.hasPrevPage,
+      hasNextPage: pagination.hasNextPage,
+      prevLink: pagination.hasPrevPage ? buildLink(page - 1) : null,
+      nextLink: pagination.hasNextPage ? buildLink(page + 1) : null
     };
   }
 

@@ -53,4 +53,9 @@ const eventSchema = new mongoose.Schema(
   }
 );
 
+eventSchema.index({"date":1,"_id":1});
+eventSchema.index({"category":1,"date":1,"_id":1});
+eventSchema.index({"status":1,"date":1,"_id":1});
+eventSchema.index({"location":1,"date":1,"_id":1});
+
 export default mongoose.model("Event", eventSchema);

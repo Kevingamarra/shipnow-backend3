@@ -7,9 +7,11 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "npm run test:functional && npm run test:swagger",
-    "test:swagger": "node --test tests/swagger.test.js",
-    "test:functional": "node scripts/runFunctionalTests.js"
+    "test": "npm run test:config && npm run test:functional && npm run test:swagger && npm run test:security",
+    "test:swagger": "node --test tests/swagger.test.js tests/swagger-health.test.js tests/swagger-listings.test.js",
+    "test:functional": "node scripts/runFunctionalTests.js",
+    "test:config": "node --test tests/config.test.js",
+    "test:security": "node --test tests/security-policy.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

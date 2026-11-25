@@ -1,8 +1,18 @@
 import Order from "../models/Order.js";
 
 class OrdersRepository {
-  async getAll() {
-    return Order.find().sort({ createdAt: -1 });
+  async getAll(filters, { skip, limit }) {
+    const [orders, total] = await Promise.all([
+      Order.find(filters)
+        .select("_id user status priority total createdAt updatedAt")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Order.countDocuments(filters)
+    ]);
+
+    return { orders, total };
   }
 
   async getById(id) {

@@ -10,4 +10,10 @@ const productSchema = new mongoose.Schema({
   sexo: String
 });
 
+productSchema.index({"price":1,"_id":1});
+productSchema.index({"price":-1,"_id":1});
+productSchema.index({"category":1,"_id":1});
+productSchema.index({"category":1,"price":1,"_id":1});
+productSchema.index({"category":1,"price":-1,"_id":1});
+
 export default mongoose.model("Product", productSchema);

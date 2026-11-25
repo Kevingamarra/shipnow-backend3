@@ -1,9 +1,19 @@
 import cartsRepository from "../repositories/carts.repository.js";
 import { createHttpError } from "../utils/httpError.js";
 
+import { parsePagination, buildPagination } from "../utils/pagination.js";
+
 class CartsService {
-  async getAll() {
-    return await cartsRepository.getAll();
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+
+    const { carts, total } =
+      await cartsRepository.getAll(pagination);
+
+    return {
+      payload: carts,
+      pagination: buildPagination({ ...pagination, total })
+    };
   }
 
   async getById(id) {

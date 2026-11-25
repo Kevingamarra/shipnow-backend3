@@ -13,7 +13,7 @@ const httpLogger = (req, res, next) => {
 
     req.logger.http("Solicitud HTTP procesada", {
       method: req.method,
-      path: req.originalUrl,
+      path: req.originalUrl.split("?")[0],
       status: res.statusCode,
       durationMs: Number(duration.toFixed(2))
     });

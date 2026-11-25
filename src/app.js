@@ -1,3 +1,5 @@
+import env from "./config/env.config.js";
+import { getHealth } from "./controllers/health.controller.js";
 import swaggerSpec from "./config/swagger.config.js";
 import swaggerUi from "swagger-ui-express";
 import express from "express";
@@ -13,12 +15,12 @@ import eventsRoutes from "./routes/eventsRoutes.js";
 import sessionsRoutes from "./routes/sessionsRoutes.js";
 import usersRoutes from "./routes/usersRoutes.js";
 import ordersRoutes from "./routes/ordersRoutes.js";
+import deliveriesRoutes from "./routes/deliveriesRoutes.js";
 import ticketsRoutes from "./routes/ticketsRoutes.js";
 import mocksRoutes from "./routes/mocksRoutes.js";
 import loggerRoutes from "./routes/loggerRoutes.js";
 
 import { createHttpError } from "./utils/httpError.js";
-import logger from "./utils/logger.js";
 import errorHandler from "./middlewares/errorHandler.js";
 import { injectLogger, httpLogger } from "./middlewares/httpLogger.js";
 
@@ -34,14 +36,37 @@ app.use(httpLogger);
 initializePassport();
 app.use(passport.initialize());
 
-app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+if (env.SWAGGER_ENABLED) {
+  const exposedSwaggerSpec = structuredClone(swaggerSpec);
 
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "ok",
-    message: "Servidor activo"
-  });
-});
+  if (env.NODE_ENV === "production") {
+    for (const route of Object.keys(exposedSwaggerSpec.paths)) {
+      if (
+        route === "/api/mocks" ||
+        route.startsWith("/api/mocks/") ||
+        route === "/api/logger" ||
+        route.startsWith("/api/logger/")
+      ) {
+        delete exposedSwaggerSpec.paths[route];
+      }
+    }
+
+    exposedSwaggerSpec.tags = exposedSwaggerSpec.tags.filter(
+      tag => !["Mocks", "Logger"].includes(tag.name)
+    );
+
+    exposedSwaggerSpec.info.description =
+      "API REST de ShipNow desarrollada con Node.js, Express y MongoDB.";
+  }
+
+  app.use(
+    "/api/docs",
+    swaggerUi.serve,
+    swaggerUi.setup(exposedSwaggerSpec)
+  );
+}
+
+app.get("/api/health", getHealth);
 
 app.use("/api/products", productRoutes);
 app.use("/api/carts", cartRoutes);
@@ -49,16 +74,16 @@ app.use("/api/events", eventsRoutes);
 app.use("/api/sessions", sessionsRoutes);
 app.use("/api/users", usersRoutes);
 app.use("/api/orders", ordersRoutes);
+app.use("/api/deliveries", deliveriesRoutes);
 app.use("/api/tickets", ticketsRoutes);
-app.use("/api/mocks", mocksRoutes);
-app.use("/api/logger", loggerRoutes);
+if (env.MOCKS_ENABLED) {
+  app.use("/api/mocks", mocksRoutes);
+}
+if (env.LOGGER_TEST_ENABLED) {
+  app.use("/api/logger", loggerRoutes);
+}
 
 app.use((req, res, next) => {
-  logger.warning("Ruta inexistente", {
-    method: req.method,
-    path: req.originalUrl
-  });
-
   next(createHttpError(404, "Ruta no encontrada", "RESOURCE_NOT_FOUND"));
 });
 

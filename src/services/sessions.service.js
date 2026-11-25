@@ -40,7 +40,7 @@ class SessionsService {
       first_name,
       last_name,
       email: normalizedEmail,
-      password: createHash(password),
+      password: await createHash(password),
       role: ROLES.USER
     });
 
@@ -61,9 +61,11 @@ class SessionsService {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const user = await usersRepository.getByEmail(normalizedEmail);
+    const user = await usersRepository.getByEmailForAuthentication(
+      normalizedEmail
+    );
 
-    if (!user || !isValidPassword(user, password)) {
+    if (!user || !(await isValidPassword(user, password))) {
       return null;
     }
 

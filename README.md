@@ -1,110 +1,182 @@
 # ShipNow - Backend III
 
-## Pre-entrega Módulo 1 — Estructura profesional de ShipNow
+## Modulo 8: Performance, escalabilidad y Docker
 
-API REST desarrollada con Node.js, Express y MongoDB, refactorizada mediante una arquitectura profesional por capas.
----
+API REST desarrollada con Node.js, Express y MongoDB, orientada a la gestion de usuarios, productos, carritos, pedidos, entregas, eventos y tickets.
 
-# Descripción
+El proyecto implementa una arquitectura por capas, autenticacion mediante Passport y JWT, autorizacion por roles, documentacion OpenAPI, almacenamiento de archivos, logging, pruebas automatizadas y ejecucion mediante Docker.
 
-API REST desarrollada con **Node.js**, **Express** y **MongoDB Atlas**, organizada mediante una arquitectura por capas.
+La entrega del Modulo 8 incorpora mejoras de rendimiento, escalabilidad, configuracion por entorno y preparacion para despliegue.
 
-El proyecto implementa autenticación con **Passport.js**, **JWT** y **cookies HttpOnly**, además de un sistema de autorización basado en roles (`USER` y `ADMIN`).
+## Indice
 
-La autorización se realiza mediante middlewares reutilizables que diferencian correctamente usuarios no autenticados (**401 Unauthorized**) de usuarios autenticados sin permisos (**403 Forbidden**).
+- [Tecnologias](#1-tecnologias)
+- [Arquitectura](#2-arquitectura)
+- [Requisitos](#3-requisitos)
+- [Instalacion](#4-instalacion)
+- [Variables de entorno](#5-variables-de-entorno)
+- [Ejecucion local](#6-ejecucion-local)
+- [Autenticacion y autorizacion](#7-autenticacion-y-autorizacion)
+- [Endpoints de la API](#8-endpoints-de-la-api)
+- [Paginacion y filtros](#9-paginacion-y-filtros)
+- [Performance y escalabilidad](#10-performance-y-escalabilidad)
+- [Gestion de archivos](#11-gestion-de-archivos)
+- [Health Check](#12-health-check)
+- [Logging y manejo de errores](#13-logging-y-manejo-de-errores)
+- [Politica de endpoints internos](#14-politica-de-endpoints-internos)
+- [Documentacion Swagger](#15-documentacion-swagger)
+- [Testing automatizado](#16-testing-automatizado)
+- [Docker](#17-docker)
+- [Resultados de validacion](#18-resultados-de-validacion-del-modulo-8)
+- [Consideraciones para un despliegue real](#19-consideraciones-para-un-despliegue-real)
+- [Repositorio](#20-repositorio)
 
-La aplicación quedó preparada para incorporar nuevas estrategias de autenticación (Google, GitHub u otros providers) sin modificar la configuración principal.
+## 1. Tecnologias
 
----
+- Node.js 22.
+- Express 5.
+- MongoDB y Mongoose.
+- Passport.js.
+- JSON Web Token.
+- Bcrypt.
+- Multer.
+- Winston y Winston Daily Rotate File.
+- Nodemailer.
+- Swagger y OpenAPI 3.0.3.
+- Mocha, Chai y Supertest.
+- Node.js Test Runner.
+- MongoDB Memory Server.
+- Docker.
 
-# Repositorio
+## 2. Arquitectura
 
-GitHub:
+```text
+src/
+  config/
+  constants/
+  controllers/
+  docs/
+    paths/
+    schemas/
+  dto/
+  errors/
+  middlewares/
+  mocks/
+  models/
+  repositories/
+  routes/
+  services/
+  utils/
+  app.js
+  server.js
 
-https://github.com/Kevingamarra/shipnow-backend3
+scripts/
+  runFunctionalTests.js
 
----
+tests/
+  functional/
+  helpers/
+  config.test.js
+  security-policy.test.js
+  swagger.test.js
+  swagger-health.test.js
+  swagger-listings.test.js
 
-# Tecnologías utilizadas
+.env.example
+.dockerignore
+.gitignore
+Dockerfile
+package.json
+package-lock.json
+README.md
+```
 
-- Node.js
-- Express
-- MongoDB Atlas
-- Mongoose
-- Passport.js
-- Passport Local
-- Passport JWT
-- Sistema de autorización por roles
-- Bcrypt
-- JSON Web Token (JWT)
-- Cookie Parser
-- Dotenv
-- CORS
+### Responsabilidades
 
----
+- Routes: definicion de endpoints y middlewares.
+- Controllers: recepcion de solicitudes y respuestas HTTP.
+- Services: reglas de negocio y validaciones.
+- Repositories: acceso a MongoDB.
+- Models: esquemas, relaciones e indices.
+- DTO: control de los datos expuestos.
+- Middlewares: autenticacion, autorizacion, logging y errores.
+- Config: configuracion centralizada de servicios.
+- Docs: definiciones OpenAPI reutilizables.
+- Utils: utilidades compartidas.
 
-# Instalación
+## 3. Requisitos
 
-## Clonar el repositorio
+- Node.js 22.
+- npm.
+- Git.
+- MongoDB local o MongoDB Atlas para ejecutar la API.
+- MongoDB configurado como replica set para operaciones transaccionales.
+- Docker para ejecutar la version contenerizada.
+- Conexion a Internet para instalar dependencias y descargar inicialmente el binario de MongoDB utilizado por las pruebas.
+
+Las pruebas automatizadas no requieren una cuenta de MongoDB Atlas ni una base de datos externa.
+
+## 4. Instalacion
 
 ```bash
 git clone https://github.com/Kevingamarra/shipnow-backend3.git
-```
-
-## Ingresar al proyecto
-
-```bash
 cd shipnow-backend3
+npm ci
 ```
 
-## Instalar dependencias
+Crear la configuracion local:
 
 ```bash
-npm install
+cp .env.example .env
 ```
 
-## Configurar variables de entorno
+Completar MONGODB_URI y JWT_SECRET antes de iniciar la aplicacion.
 
-Crear un archivo `.env` tomando como referencia el archivo `.env.example`.
-
-## Ejecutar el proyecto
+Para generar un secreto aleatorio:
 
 ```bash
-npm start
+node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-## Modo desarrollo
+Guardar el resultado exclusivamente en el entorno privado.
 
-```bash
-npm run dev
-```
+No versionar archivos .env, credenciales, cookies ni secretos.
 
----
+## 5. Variables de entorno
 
-# Variables de entorno
+| Variable | Valor o comportamiento |
+| --- | --- |
+| PORT | 4000 por defecto |
+| NODE_ENV | development, test o production |
+| MONGODB_URI | URI de MongoDB obligatoria |
+| JWT_SECRET | Secreto obligatorio; minimo 32 bytes en produccion |
+| JWT_EXPIRES_IN | 1h por defecto |
+| UPLOADS_DIR | uploads por defecto |
+| LOGS_DIR | logs por defecto |
+| LOG_LEVEL | debug en desarrollo y testing; info en produccion |
+| SWAGGER_ENABLED | Configuracion opcional mediante true o false |
+| MAIL_ENABLED | Permite habilitar o deshabilitar el correo |
+| MAIL_SECURE | Configuracion TLS del transporte SMTP |
+| MAIL_HOST | Servidor SMTP |
+| MAIL_PORT | Puerto SMTP |
+| MAIL_USER | Usuario SMTP |
+| MAIL_PASS | Credencial SMTP |
+| MAIL_FROM | Remitente |
 
-El proyecto utiliza las siguientes variables:
+Ejemplo de configuracion local:
 
-- **PORT**: puerto donde se ejecuta el servidor.
-- **NODE_ENV**: entorno de ejecución.
-- **MONGODB_URI**: cadena de conexión a MongoDB Atlas.
-- **JWT_SECRET**: clave utilizada para firmar los tokens JWT.
-- **JWT_EXPIRES_IN**: tiempo de expiración del token.
-- **MAIL_HOST**: servidor SMTP.
-- **MAIL_PORT**: puerto SMTP.
-- **MAIL_USER**: usuario del correo.
-- **MAIL_PASS**: contraseña de aplicación.
-- **MAIL_FROM**: remitente de los emails.
-
-Ejemplo del archivo `.env.example`:
-
-```env
+```dotenv
 PORT=4000
 NODE_ENV=development
-MONGODB_URI=
+MONGODB_URI=mongodb://127.0.0.1:27017/shipnow?replicaSet=rs0
 JWT_SECRET=
 JWT_EXPIRES_IN=1h
-
+UPLOADS_DIR=uploads
+LOGS_DIR=logs
+LOG_LEVEL=debug
+SWAGGER_ENABLED=true
+MAIL_ENABLED=false
+MAIL_SECURE=
 MAIL_HOST=
 MAIL_PORT=
 MAIL_USER=
@@ -112,1031 +184,1041 @@ MAIL_PASS=
 MAIL_FROM=
 ```
 
----
+El ejemplo requiere completar JWT_SECRET y disponer de un replica set accesible.
 
-# Estructura del proyecto
+### Validacion de configuracion
 
-```text
-shipnow-backend3/
-│
-├── src/
-│   ├── app.js
-│   ├── server.js
-│   ├── config/
-│   │   ├── db.js
-│   │   ├── env.config.js
-│   │   └── passport.config.js
-│   ├── constants/
-│   │   └── index.js
-│   ├── controllers/
-│   ├── dao/
-│   ├── middlewares/
-│   ├── models/
-│   ├── repositories/
-│   ├── routes/
-│   ├── services/
-│   └── utils/
-│
-├── .env.example
-├── package.json
-└── README.md
-```
+La configuracion se valida al iniciar la aplicacion.
 
----
+Se controlan las variables obligatorias, los puertos, el entorno, la duracion del JWT, los niveles de logging y la configuracion SMTP.
 
-# Arquitectura
+Una configuracion critica invalida impide iniciar el servidor.
 
-El proyecto está organizado siguiendo una arquitectura por capas para separar responsabilidades y facilitar el mantenimiento del código.
+Las credenciales SMTP son necesarias cuando el envio de correo se encuentra habilitado.
 
-- **Routes:** definen los endpoints de la API.
-- **Controllers:** reciben las peticiones HTTP y generan las respuestas.
-- **Repositories:** única capa encargada del acceso a la persistencia y comunicación con MongoDB/Mongoose.
-- **DAO:** encapsula operaciones de acceso a datos utilizadas por los repositories.
-- **Models:** definen los esquemas de MongoDB.
-- **Config:** contiene la configuración de la base de datos y Passport.
-- **Middlewares:** centralizan validaciones y autenticación.
-- **Utils:** funciones auxiliares utilizadas por el proyecto.
+## 6. Ejecucion local
 
----
-
-# Autenticación
-
-La autenticación está completamente centralizada mediante **Passport.js**.
-
-Se implementaron tres estrategias:
-
-### Register
-
-La estrategia **register** verifica que el correo electrónico no exista previamente, encripta la contraseña utilizando **bcrypt** y crea el usuario con el rol `USER`.
-
-### Login
-
-La estrategia **login** valida las credenciales del usuario mediante Passport.
-
-Una vez autenticado correctamente, el controlador genera un **JWT** y lo almacena dentro de una cookie **HttpOnly** llamada `currentUser`.
-
-### Current
-
-La estrategia **current** utiliza **Passport JWT** para validar automáticamente el token almacenado en la cookie.
-
-Si el token es válido, el usuario autenticado queda disponible en `req.user`.
-
-Esta arquitectura permite incorporar fácilmente nuevas estrategias de autenticación (Google, GitHub u otros providers) sin modificar la configuración principal de la aplicación.
-
----
-
-# Endpoints
-
-## Health
-
-### GET /api/health
-
-Verifica que el servidor se encuentre funcionando correctamente.
-
----
-## Products
-
-Endpoints disponibles:
-
-- GET /api/products
-- GET /api/products/:pid
-- POST /api/products
-- DELETE /api/products/:pid
-
-Implementados mediante:
-
-Controller → Service → Repository
-
----
-
-## Carts
-
-- GET /api/carts
-- GET /api/carts/:cid
-- POST /api/carts
-- POST /api/carts/:cid/products/:pid
-- PUT /api/carts/:cid
-- PUT /api/carts/:cid/products/:pid
-- DELETE /api/carts/:cid/products/:pid
-- DELETE /api/carts/:cid
-
----
-
-## Sessions
-
-- POST /api/sessions/register
-- POST /api/sessions/login
-- GET /api/sessions/current
-- POST /api/sessions/logout
-
----
-
-## Users
-
-- GET /api/users
-
----
-
-# Ejemplos de uso
-
-## Registro de usuario
-
-### POST /api/sessions/register
-
-Body:
-
-```json
-{
-  "first_name": "Kevin",
-  "last_name": "Gamarra",
-  "email": "kevin@mail.com",
-  "password": "123456"
-}
-```
-
-Respuesta:
-
-```json
-{
-  "status": "success",
-  "payload": {
-    "_id": "...",
-    "first_name": "Kevin",
-    "last_name": "Gamarra",
-    "email": "kevin@mail.com",
-    "role": "USER"
-  }
-}
-```
-
----
-
-## Inicio de sesión
-
-### POST /api/sessions/login
-
-Body:
-
-```json
-{
-  "email": "kevin@mail.com",
-  "password": "123456"
-}
-```
-
-Respuesta:
-
-```json
-{
-  "status": "success",
-  "message": "Login correcto"
-}
-```
-
-Además, el servidor genera un JWT y lo almacena en una cookie **HttpOnly** llamada `currentUser`.
-
----
-
-## Usuario autenticado
-
-### GET /api/sessions/current
-
-```json
-{
-  "status": "success",
-  "payload": {
-    "id": "...",
-    "first_name": "Kevin",
-    "last_name": "Gamarra",
-    "email": "kevin@mail.com",
-    "role": "USER"
-  }
-}
-```
----
-
-## Cierre de sesión
-
-### POST /api/sessions/logout
-
-Respuesta:
-
-```json
-{
-  "status": "success",
-  "message": "Sesión cerrada"
-}
-```
-
----
-
-# Roles
-
-El sistema utiliza roles centralizados mediante constantes del dominio.
-
-Roles disponibles:
-
-- **ADMIN**: permisos administrativos.
-- **USER**: usuario estándar del sistema.
-
-Los valores de dominio se encuentran definidos en:
-
-`src/constants/index.js`
-
-utilizando objetos inmutables con Object.freeze().
-
-# Matriz de permisos
-
-| Acción | USER | ADMIN |
-|--------|:----:|:-----:|
-| Consultar productos | Sí | Sí |
-| Crear productos | No | Sí |
-| Eliminar productos | No | Sí |
-| Consultar usuarios | No | Sí |
-
-# Rutas protegidas
-
-- **GET /api/sessions/current** → Requiere autenticación mediante JWT.
-- **GET /api/users** → Requiere permisos de administrador.
-- **POST /api/products** → Requiere permisos administrativos.
-- **DELETE /api/products/:pid** → Requiere permisos administrativos.
-
-# Autenticación y autorización
-
-La API diferencia correctamente los errores de autenticación y autorización.
-
-**401 Unauthorized**
-
-Se devuelve cuando el usuario no posee una sesión válida o el JWT es inexistente o inválido.
-
-**403 Forbidden**
-
-Se devuelve cuando el usuario está autenticado correctamente, pero no posee permisos para ejecutar la acción solicitada.
-
----
-
-# Funcionalidades implementadas
-
-- Arquitectura profesional Controller → Service → Repository.
-- Separación de responsabilidades por capas.
-- Configuración centralizada mediante env.config.js.
-- Validación de variables de entorno obligatorias al iniciar la aplicación.
-- Uso de constantes del dominio mediante Object.freeze().
-- Refactorización de Products con Repository.
-- Refactorización de Users con Repository.
-- Acceso a MongoDB encapsulado dentro de la capa Repository.
-- Controllers sin acceso directo a modelos Mongoose.
-- Services destinados a contener la lógica de negocio.
-- Paginación, filtros y ordenamiento de productos.
-- Protección de datos sensibles mediante selección de campos.
-- Autenticación mediante JWT y Passport.js.
-- Variables de entorno documentadas mediante .env.example.
-- Sistema de mocking para generación de datos de prueba.
-- Seed controlado de usuarios, repartidores, pedidos y entregas en MongoDB.
-- Relaciones entre usuarios, pedidos y entregas mediante referencias ObjectId.
-- Uso de constantes del dominio para roles, estados y prioridades.
-
-
-# Mocking y carga de datos de prueba
-
-El proyecto incorpora un módulo de mocking para generar datos de prueba de ShipNow API, respetando la arquitectura por capas.
-
-La implementación se organiza mediante:
-
-- Routes
-- Controllers
-- Services
-- Repositories
-- Models
-
-Los generadores utilizan las constantes del dominio definidas en `src/constants/index.js`. Los endpoints GET devuelven datos simulados sin persistirlos en MongoDB.
-
-## Endpoints de mocking
-
-Todos los endpoints aceptan el parámetro `qty`, que debe ser un entero entre 1 y 100. Si se omite, se utiliza 1.
-
-### GET /api/mocks/users?qty=5
-
-Genera usuarios simulados con el rol `USER). No devuelve contraseñas ni guarda los usuarios en MongoDB.
-
-### GET /api/mocks/drivers?qty=5
-
-Genera repartidores simulados con el rol `DRIVER`. No devuelve contraseñas ni guarda los registros en MongoDB.
-
-### GET /api/mocks/orders?qty=5
-
-Genera pedidos simulados con usuario referenciado, productos vacíos, estado `PENDING`, prioridad `MEDIUM` y total de prueba.
-
-Los identificadores de usuario son ficticios y no implican que esos usuarios existan en la base de datos.
-
-### GET /api/mocks/deliveries?qty=5
-
-Genera entregas simuladas con referencias ficticias a pedidos y repartidores. No guarda documentos en MongoDB.
-
-### POST /api/mocks/seed?qty=10
-
-Inserta datos de prueba en MongoDB. Para cada cantidad solicitada, el proceso crea:
-
-- Usuarios con rol `USER`.
-- Repartidores con rol `DRIVER`.
-- Pedidos relacionados con los usuarios insertados.
-- Entregas relacionadas con los pedidos y los repartidores insertados.
-
-Las contraseñas se almacenan mediante el hash utilizado por el sistema de autenticación. Para las cuentas de prueba generadas, la contraseña original es `123456`.
-
-La respuesta informa la cantidad de registros creados:
-
-```json
-{
-  "status": "success",
-  "usuarios": 10,
-  "repartidores": 10,
-  "pedidos": 10,
-  "entregas": 10
-}
-```
-
-**Importante:** cada ejecución de este endpoint inserta nuevos registros. Utilizarlo únicamente en una base de datos de desarrollo o pruebas.
-
-## Cómo probar los endpoints
-
-Consultar datos simulados sin guardarlos:
-
-```bash
-curl -i "http://localhost:4000/api/mocks/users?qty=2"
-curl -i "http://localhost:4000/api/mocks/drivers?qty=2"
-curl -i "http://localhost:4000/api/mocks/orders?qty=2"
-curl -i "http://localhost:4000/api/mocks/deliveries?qty=2"
-```
-
-Insertar registros de prueba:
-
-```bash
-curl -i -X POST "http://localhost:4000/api/mocks/seed?qty=2"
-```
-
-Validar el parámetro de cantidad:
-
-```bash
-curl -i "http://localhost:4000/api/mocks/users?qty=0"
-```
-
-La última petición debe responder con HTTP 400. Para ejecutar las pruebas, iniciar el servidor mediante `npm run dev) y configurar la conexión a MongoDB en las variables de entorno requeridas por el proyecto.
-
----
-
-# Autor
-
-**Kevin Gamarra**
-
-Proyecto desarrollado como entrega para la materia **Programación Backend III – Testing y Escalabilidad** de Coderhouse.
-
-
----
-
-
-## Justificación de la arquitectura por capas
-
-El proyecto separa las responsabilidades entre Controllers, Services y
-Repositories para mantener el código organizado, facilitar su mantenimiento
-y permitir probar cada parte de forma independiente.
-
-- **Controller:** recibe las solicitudes HTTP, obtiene los parámetros y datos
-  de entrada, invoca al servicio correspondiente y construye la respuesta.
-  Los errores se delegan al middleware centralizado cuando corresponde.
-- **Service:** contiene la lógica de negocio y las validaciones propias de cada
-  operación. Coordina las acciones necesarias sin ejecutar directamente las
-  consultas a MongoDB.
-- **Repository:** encapsula el acceso a los modelos de Mongoose y las
-  operaciones de persistencia, como búsquedas, altas, modificaciones y bajas.
-  De esta manera, el servicio no depende directamente de los detalles de
-  almacenamiento.
-
-Esta separación permite modificar las consultas a la base de datos sin
-trasladar esa responsabilidad a los controladores y mantener las reglas de
-negocio fuera de la capa de persistencia.
-
-La persistencia de los módulos migrados se centraliza en `src/repositories/`,
-evitando mantener una capa DAO duplicada.
-
----
-
-# Pre-entrega Módulo 3 — Manejo profesional de errores
-
-## Manejo centralizado de errores
-
-ShipNow incorpora una capa común para gestionar errores mediante:
-
-- `src/errors/CustomError.js`: clase de error personalizado.
-- `src/errors/errorDictionary.js`: diccionario de códigos, mensajes y estados HTTP.
-- `src/utils/httpError.js`: utilidad para crear errores del dominio.
-- `src/middlewares/errorHandler.js`: middleware global que transforma los errores en respuestas HTTP uniformes.
-
-Los services detectan los errores del dominio y los propagan mediante errores personalizados. Los controllers delegan los errores al middleware global utilizando `next(error)`.
-
-El middleware también contempla errores de validación de Mongoose, identificadores con formato incorrecto y conflictos por claves duplicadas.
-
-## Estructura de las respuestas de error
-
-Todas las respuestas gestionadas por el middleware siguen esta estructura:
-
-```json
-{
-  "status": "error",
-  "code": "PRODUCT_NOT_FOUND",
-  "message": "Producto no encontrado"
-}
-```
-
-- `status`: indica que ocurrió un error.
-- `code`: identifica el tipo de error.
-- `message`: describe el problema.
-
-Los errores de validación suelen responder con HTTP 400, los recursos inexistentes con HTTP 404, los conflictos con HTTP 409 y los errores internos con HTTP 500.
-
-Los errores internos no exponen detalles técnicos de la base de datos al cliente.
-
-## Pruebas del manejo de errores
-
-Iniciar el servidor con las variables de entorno configuradas:
+Desarrollo:
 
 ```bash
 npm run dev
 ```
 
-### 1. Cantidad negativa en mocks
+Ejecucion normal:
 
 ```bash
-curl -i "http://localhost:4000/api/mocks/users?qty=-1"
+npm start
 ```
 
-Resultado esperado: HTTP 400 y código `INVALID_MOCK_QTY`.
-
-### 2. Cantidad igual a cero
+Ejecucion con configuracion de produccion:
 
 ```bash
-curl -i "http://localhost:4000/api/mocks/drivers?qty=0"
+NODE_ENV=production LOG_LEVEL=info SWAGGER_ENABLED=false npm start
 ```
 
-Resultado esperado: HTTP 400 y código `INVALID_MOCK_QTY`.
+Las variables externas tienen prioridad sobre los valores cargados desde .env.
 
-### 3. Cantidad decimal
+URL predeterminada:
+
+```text
+http://localhost:4000
+```
+
+## 7. Autenticacion y autorizacion
+
+La aplicacion utiliza Passport.js para las estrategias de registro, login y usuario actual.
+
+Las contrasenas se almacenan mediante hashing asincrono con bcrypt y 10 rondas.
+
+La autenticacion utiliza JWT mediante la cookie currentUser.
+
+### Configuracion de la cookie
+
+- HttpOnly: impide el acceso directo desde JavaScript del navegador.
+- SameSite: lax.
+- Secure: habilitado en produccion.
+- Duracion de la cookie: 3600000 milisegundos (1 hora).
+
+La expiracion del JWT se configura mediante JWT_EXPIRES_IN. Actualmente, la duracion de la cookie permanece fija en una hora.
+
+En produccion debe utilizarse HTTPS para el manejo seguro de la cookie.
+
+La estrategia current valida el JWT y recupera el usuario desde MongoDB. Las respuestas de registro y usuario actual utilizan un DTO para controlar los datos expuestos.
+
+El logout elimina la cookie del cliente. No revoca por si mismo un JWT previamente emitido.
+
+Roles disponibles:
+
+- ADMIN.
+- ORGANIZER.
+- USER.
+- DRIVER.
+
+Los endpoints protegidos responden HTTP 401 cuando no existe una autenticacion valida y HTTP 403 cuando el rol no dispone de los permisos requeridos.
+
+### Ejemplos de sesiones
+
+Ejecutar estos ejemplos en un entorno local de desarrollo con datos ficticios.
+
+Registro:
 
 ```bash
-curl -i "http://localhost:4000/api/mocks/orders?qty=1.5"
+curl -X POST http://localhost:4000/api/sessions/register \
+  -H "Content-Type: application/json" \
+  -d '{"first_name":"Demo","last_name":"ShipNow","email":"demo@example.com","password":"Demo-Test-123!"}'
 ```
 
-Resultado esperado: HTTP 400 y código `INVALID_MOCK_QTY`.
-
-### 4. Cantidad superior al límite
+Login:
 
 ```bash
-curl -i "http://localhost:4000/api/mocks/deliveries?qty=101"
+curl -X POST http://localhost:4000/api/sessions/login \
+  -H "Content-Type: application/json" \
+  -c usercookies.txt \
+  -d '{"email":"demo@example.com","password":"Demo-Test-123!"}'
 ```
 
-Resultado esperado: HTTP 400 y código `INVALID_MOCK_QTY`.
-
-El módulo de mocks admite cantidades enteras entre 1 y 100.
-
-### 5. Producto inexistente
+Consultar usuario autenticado:
 
 ```bash
-curl -i "http://localhost:4000/api/products/000000000000000000000000"
+curl -b usercookies.txt \
+  http://localhost:4000/api/sessions/current
 ```
 
-Resultado esperado: HTTP 404 y código `PRODUCT_NOT_FOUND`, siempre que ese identificador no exista en la base de datos.
-
-### 6. Identificador con formato inválido
+Cerrar sesion:
 
 ```bash
-curl -i "http://localhost:4000/api/products/id-invalido"
+curl -X POST \
+  -b usercookies.txt \
+  -c usercookies.txt \
+  http://localhost:4000/api/sessions/logout
 ```
 
-Resultado esperado: HTTP 400 y código `BAD_REQUEST`.
+Los ejemplos utilizan credenciales ficticias. No deben reutilizarse como credenciales reales.
 
-### 7. Generación válida de mocks
+El archivo usercookies.txt contiene informacion de sesion y no debe versionarse.
 
-```bash
-curl -i "http://localhost:4000/api/mocks/users?qty=2"
-```
+## 8. Endpoints de la API
 
-Resultado esperado: HTTP 200 y dos usuarios simulados, sin exponer sus contraseñas.
+### Sistema
 
-### 8. Seed válido
-
-```bash
-curl -i -X POST \
-  "http://localhost:4000/api/mocks/seed?qty=2"
-```
-
-Resultado esperado: HTTP 201 y confirmación de dos usuarios, dos repartidores, dos pedidos y dos entregas.
-
-### 9. Manejo de fallas durante el seed
-
-El servicio ejecuta las inserciones dentro de una transacción de MongoDB. Si la operación falla, se espera que la transacción revierta sus cambios y que el cliente reciba HTTP 500 con código `MOCK_SEED_FAILED`.
-
-Para verificar este comportamiento, utilizar una base de pruebas compatible con transacciones, provocar un fallo controlado durante la inserción y consultar las colecciones antes y después. No utilizar una base de datos con información importante para esta prueba.
-
-## Logging y monitoreo
-
-ShipNow utiliza Winston para centralizar los registros de la aplicación y
-`winston-daily-rotate-file` para la rotación de archivos.
-
-### Niveles disponibles
-
-- `debug`: información detallada para desarrollo.
-- `http`: eventos relacionados con solicitudes HTTP.
-- `info`: eventos informativos, como el inicio del servidor.
-- `warning`: advertencias y solicitudes rechazadas.
-- `error`: errores de la aplicación.
-- `fatal`: fallas críticas, como problemas de conexión al iniciar.
-
-### Configuración por entorno
-
-El comportamiento se configura mediante `NODE_ENV`.
-
-- `development`: la consola y el archivo general registran desde `debug`.
-- `production`: la consola y el archivo general registran desde `info`.
-- El archivo de errores registra desde `error`, incluidos los errores críticos `fatal`.
-
-En producción, los niveles `debug` y `http` quedan excluidos de la consola y del archivo general.
-
-### Archivos de logs
-
-Los archivos se generan dentro de `logs/`, en la raíz del proyecto.
-
-- `combined-YYYY-MM-DD.log`: registro general.
-- `error-YYYY-MM-DD.log`: errores y fallas críticas, incluidos los niveles
-  `error` y `fatal`.
-
-Ambos archivos utilizan `winston-daily-rotate-file`, con rotación diaria,
-un tamaño máximo de 20 MB por archivo y una retención de 14 días.
-
-En desarrollo, la consola y el archivo general muestran desde `debug`.
-En producción, ambos registran desde `info`, por lo que `debug` y `http`
-no se guardan en esos destinos. El archivo de errores conserva los niveles
-`error` y `fatal`.
-
-La carpeta `logs/` está excluida de Git mediante `.gitignore`.
-
-### Registro de solicitudes HTTP
-
-El middleware `src/middlewares/httpLogger.js` registra automáticamente
-cada solicitud HTTP cuando finaliza su respuesta.
-
-Cada registro incluye:
-
-- Método HTTP.
-- Ruta solicitada.
-- Código de estado HTTP.
-- Duración de procesamiento en milisegundos.
-
-El middleware `injectLogger` agrega el logger a `req.logger`, permitiendo
-utilizarlo desde otros middlewares y controladores. El middleware
-`httpLogger` registra las solicitudes con el nivel `http`.
-
-### Probar el logger
-
-Iniciar el servidor:
-
-    npm run dev
-
-Consultar el endpoint de prueba:
-
-    curl -i http://localhost:4000/api/logger/test
-
-La respuesta debe ser HTTP 200 y confirmar la ejecución de los seis niveles.
-Se pueden revisar los registros en los archivos de la carpeta `logs/`.
-
-Este endpoint es una herramienta de diagnóstico y no una operación de negocio.
-
-## Documentación de API con Swagger - Módulo 5
-
-ShipNow utiliza Swagger UI y OpenAPI 3.0.3 para documentar y probar los endpoints de la API REST.
-
-### Iniciar el proyecto
-
-Instalar las dependencias con npm install y configurar las variables de entorno según las instrucciones generales del README. Iniciar el servidor con npm run dev.
-
-### Acceder a Swagger UI
-
-Con el servidor funcionando en el puerto 4000, abrir http://localhost:4000/api/docs/ en el navegador.
-
-### Módulos documentados
-
-- Users: consulta de usuarios registrados y generación de usuarios ficticios.
-- Orders: generación de pedidos ficticios.
-- Deliveries: generación de entregas ficticias.
-- Mocks: generación de usuarios, repartidores, pedidos y entregas; inserción de datos de prueba.
-- Logger: endpoint de diagnóstico para verificar los niveles de Winston.
-
-### Endpoints documentados
-
-- GET /api/users
-- GET /api/mocks/users
-- GET /api/mocks/drivers
-- GET /api/mocks/orders
-- GET /api/mocks/deliveries
-- POST /api/mocks/seed
-- GET /api/logger/test
-- POST /api/sessions/register
-- POST /api/sessions/login
-- GET /api/sessions/current
-- POST /api/sessions/logout
-
-### Probar los endpoints
-
-Desde Swagger UI, desplegar un endpoint, seleccionar Try it out, completar los parámetros y ejecutar la solicitud.
-
-Los endpoints de mocks utilizan el parámetro opcional qty, que acepta números enteros entre 1 y 100. El valor predeterminado es 1.
-
-GET /api/users requiere una cookie JWT válida y permisos de administrador. Sin autenticación devuelve HTTP 401 y sin permisos devuelve HTTP 403.
-
-POST /api/mocks/seed inserta datos reales de prueba en MongoDB mediante una transacción. Utilizarlo únicamente cuando se desee cargar registros.
-
-Los endpoints GET de mocks generan datos ficticios sin guardarlos en la base de datos.
-
-### Autenticación desde Swagger
-
-POST /api/sessions/register recibe first_name, last_name, email y password mediante un body JSON. La contraseña debe tener al menos 6 caracteres.
-
-POST /api/sessions/login recibe email y password. Si las credenciales son correctas, el servidor establece la cookie HttpOnly currentUser con un JWT válido durante una hora.
-
-GET /api/sessions/current requiere esa cookie y devuelve los datos del usuario autenticado. POST /api/sessions/logout elimina la cookie y no requiere autenticación previa.
-
-GET /api/users requiere un usuario autenticado con rol ADMIN. Los usuarios registrados normalmente reciben el rol USER, por lo que no pueden acceder a esa operación sin permisos adicionales.
-
-POST /api/mocks/seed recibe qty como parámetro de consulta y no requiere body JSON. Inserta datos en MongoDB; utilizarlo con precaución.
-
-### Schemas reutilizables
-
-La especificación OpenAPI incluye los schemas User, OrderItem, Order, Delivery, ErrorResponse y SuccessResponse.
-
-### Organización de Swagger
-
-La configuración principal se encuentra en src/config/swagger.config.js. Los schemas están en src/docs/schemas y las operaciones documentadas en src/docs/paths.
-
-### Alcance actual
-
-Además de los endpoints de mocks, el módulo Orders dispone de rutas funcionales para listar pedidos, consultar por ID, crear pedidos y actualizar su estado. Las entregas continúan disponibles mediante los endpoints de mocks.
-### Tests automatizados de Swagger
-
-El proyecto incluye pruebas automatizadas de la documentación OpenAPI mediante node:test, sin dependencias adicionales.
-
-Para ejecutarlas:
-
-```bash
-npm run test:swagger
-```
-
-Las pruebas verifican la estructura básica de OpenAPI, los cinco tags, los seis schemas reutilizables, las descripciones y respuestas de las operaciones, y las referencias internas. No requieren iniciar el servidor ni conectarse a MongoDB.
-
-Estas pruebas no sustituyen la validación completa del estándar OpenAPI ni las pruebas funcionales de los endpoints.
-
----
-
-# Pre-entrega Módulo 6 — Testing funcional de la API
-
-## Objetivo
-
-Implementar pruebas funcionales automatizadas sobre la API REST de ShipNow mediante Mocha, Chai y Supertest, validando respuestas HTTP, persistencia, autenticación, autorización y manejo de errores.
-
-## Herramientas
-
-- Mocha: ejecución y organización de pruebas funcionales.
-- Chai: aserciones sobre respuestas y datos.
-- Supertest: solicitudes HTTP directamente sobre la aplicación Express.
-- mongodb-memory-server: instancia temporal de MongoDB con Replica Set.
-- node:test: pruebas independientes de la especificación Swagger.
-
-## Entorno de pruebas
-
-Las pruebas funcionales utilizan una instancia temporal de MongoDB
-administrada mediante mongodb-memory-server.
-
-No es necesario disponer de una cuenta de MongoDB Atlas, instalar
-MongoDB manualmente ni configurar archivos .env o .env.test para testing.
-
-El script scripts/runFunctionalTests.js inicia automáticamente un
-Replica Set de un nodo con soporte para transacciones.
-
-### Configuración automática
-
-| Variable | Valor utilizado durante testing |
-| --- | --- |
-| NODE_ENV | test |
-| PORT | 4001 |
-| MONGODB_URI | URI local generada automáticamente |
-| JWT_SECRET | Clave aleatoria exclusiva para cada ejecución |
-| JWT_EXPIRES_IN | 1h |
-| Base de datos | shipnow_test |
-
-Las variables de correo se inicializan vacías en el entorno de testing.
-
-La utilidad tests/helpers/testDatabase.js verifica que:
-
-- NODE_ENV sea test.
-- La conexión utilice el protocolo mongodb.
-- El servidor de MongoDB sea local (127.0.0.1).
-- La base de datos sea exclusivamente shipnow_test.
-
-Mocha establece una conexión compartida mediante
-tests/helpers/globalSetup.js y la cierra al finalizar.
-
-Los tests generan sus propios datos y realizan la limpieza correspondiente.
-No se utilizan datos cargados manualmente ni se ejecuta dropDatabase().
-
-Al finalizar la suite, el ejecutor detiene la instancia temporal de MongoDB.
-
-## Endpoints funcionales de pedidos
-
-| Método | Ruta | Descripción |
+| Metodo | Endpoint | Acceso |
 | --- | --- | --- |
-| GET | /api/orders | Lista los pedidos registrados |
-| GET | /api/orders/:id | Consulta un pedido por su ID |
-| POST | /api/orders | Crea un pedido |
-| PATCH | /api/orders/:id/status | Actualiza el estado de un pedido |
+| GET | /api/health | Publico |
+| GET | /api/docs/ | Segun configuracion |
 
-### Ejemplo de creación de pedido
+### Sesiones
+
+| Metodo | Endpoint | Acceso |
+| --- | --- | --- |
+| POST | /api/sessions/register | Publico |
+| POST | /api/sessions/login | Publico |
+| GET | /api/sessions/current | Autenticado |
+| POST | /api/sessions/logout | Publico |
+
+### Usuarios
+
+| Metodo | Endpoint | Acceso |
+| --- | --- | --- |
+| GET | /api/users | ADMIN |
+| POST | /api/users/:id/documents | ADMIN |
+
+### Productos
+
+| Metodo | Endpoint | Acceso |
+| --- | --- | --- |
+| GET | /api/products | Publico |
+| GET | /api/products/:pid | Publico |
+| POST | /api/products | Publico |
+| DELETE | /api/products/:pid | Publico |
+
+### Carritos
+
+| Metodo | Endpoint | Acceso |
+| --- | --- | --- |
+| GET | /api/carts | Publico |
+| GET | /api/carts/:cid | Publico |
+| POST | /api/carts | Publico |
+| POST | /api/carts/:cid/products/:pid | Publico |
+| PUT | /api/carts/:cid | Publico |
+| PUT | /api/carts/:cid/products/:pid | Publico |
+| DELETE | /api/carts/:cid/products/:pid | Publico |
+| DELETE | /api/carts/:cid | Publico |
+
+### Pedidos
+
+| Metodo | Endpoint | Acceso |
+| --- | --- | --- |
+| GET | /api/orders | Publico |
+| GET | /api/orders/:id | Publico |
+| POST | /api/orders | Publico |
+| PATCH | /api/orders/:id/status | Publico |
+| POST | /api/orders/:id/proof | Publico |
+
+### Entregas
+
+| Metodo | Endpoint | Acceso |
+| --- | --- | --- |
+| GET | /api/deliveries | ADMIN |
+
+### Eventos
+
+| Metodo | Endpoint | Acceso |
+| --- | --- | --- |
+| GET | /api/events | Publico |
+| GET | /api/events/:id | Publico |
+| POST | /api/events | ORGANIZER o ADMIN |
+| PUT | /api/events/:id | ORGANIZER o ADMIN |
+| PATCH | /api/events/:id/status | ORGANIZER o ADMIN |
+| POST | /api/events/:eid/tickets | Autenticado |
+| GET | /api/events/:eid/tickets | ORGANIZER o ADMIN |
+
+### Tickets
+
+| Metodo | Endpoint | Acceso |
+| --- | --- | --- |
+| GET | /api/tickets/my-tickets | Autenticado |
+| PATCH | /api/tickets/:tid/cancel | Propietario o ADMIN |
+
+### Endpoints internos
+
+Disponibles exclusivamente en desarrollo y testing.
+
+| Metodo | Endpoint |
+| --- | --- |
+| GET | /api/mocks/users |
+| GET | /api/mocks/drivers |
+| GET | /api/mocks/orders |
+| GET | /api/mocks/deliveries |
+| POST | /api/mocks/seed |
+| GET | /api/logger/test |
+
+El acceso indicado refleja los controles implementados actualmente.
+
+Las operaciones comerciales publicas mantienen el comportamiento de los modulos anteriores. Antes de un despliegue publico real deben revisarse sus permisos y controles de propiedad.
+
+### Transacciones de MongoDB
+
+La generacion de datos de prueba mediante el endpoint de seed utiliza una transaccion para agrupar la creacion de usuarios, repartidores, pedidos y entregas.
+
+Si una operacion de la transaccion falla, los cambios de esa transaccion se revierten.
+
+Estas operaciones requieren MongoDB configurado como replica set.
+
+El runner funcional y el entorno Docker de evaluacion incluyen un replica set para reproducir este comportamiento.
+
+El endpoint de seed permanece deshabilitado en produccion.
+
+## 9. Paginacion y filtros
+
+Se implementa una utilidad centralizada de paginacion para limitar el volumen de datos recuperados desde MongoDB.
+
+| Parametro | Predeterminado | Maximo |
+| --- | --- | --- |
+| page | 1 | 10000 |
+| limit | 10 | 100 |
+
+Los valores deben ser enteros positivos.
+
+Se rechazan valores negativos, decimales, parametros duplicados y valores superiores a los limites establecidos mediante HTTP 400.
+
+### Filtros disponibles
+
+| Endpoint | Filtros adicionales |
+| --- | --- |
+| /api/users | role |
+| /api/orders | status, priority, user |
+| /api/deliveries | status, driver, order |
+| /api/products | category, sort |
+| /api/carts | Sin filtros adicionales |
+| /api/events | status, category, location, dateFrom, dateTo, sort |
+
+Los listados de tickets tambien utilizan paginacion.
+
+### Ejemplos
+
+```bash
+curl "http://localhost:4000/api/products?page=1&limit=10&sort=asc"
+
+curl "http://localhost:4000/api/orders?page=1&limit=5&status=PENDING"
+
+curl "http://localhost:4000/api/events?page=1&limit=10&status=published"
+
+curl "http://localhost:4000/api/carts?page=1&limit=5"
+```
+
+Para usuarios y entregas se requiere una cookie de administrador valida.
+
+```bash
+curl -b admincookies.txt \
+  "http://localhost:4000/api/users?page=1&limit=10&role=USER"
+
+curl -b admincookies.txt \
+  "http://localhost:4000/api/deliveries?page=1&limit=10&status=PENDING"
+```
+
+### Metadatos de paginacion
+
+Usuarios, pedidos, entregas y carritos utilizan una estructura con payload y pagination.
 
 ```json
 {
-  "user": "507f1f77bcf86cd799439011",
-  "products": [
-    {
-      "product": "507f191e810c19729de860ea",
-      "quantity": 2
-    }
-  ],
-  "total": 1500,
-  "priority": "HIGH"
+  "status": "success",
+  "payload": [],
+  "pagination": {
+    "page": 1,
+    "limit": 10,
+    "total": 0,
+    "totalPages": 0,
+    "hasPrevPage": false,
+    "hasNextPage": false
+  }
 }
 ```
 
-Los identificadores del ejemplo son ilustrativos. El servicio valida su formato, pero no comprueba actualmente que los usuarios y productos referenciados existan.
+Productos conserva su contrato de paginacion anterior, incluyendo payload, totalPages, prevPage, nextPage, page, hasPrevPage, hasNextPage, prevLink y nextLink.
 
-Estados permitidos: `PENDING`, `CONFIRMED`, `PREPARING`, `DELIVERED` y `CANCELLED`.
+Eventos utiliza data, page, limit, total y totalPages.
 
-Ejemplo de actualización:
+Las respuestas mantienen los contratos particulares de cada recurso.
 
-```json
-{
-  "status": "CONFIRMED"
-}
-```
+## 10. Performance y escalabilidad
 
-**Advertencia:** las rutas de pedidos todavía no cuentan con middleware de autenticación y autorización. No deben exponerse públicamente sin incorporar controles de acceso.
+### Optimizaciones implementadas
 
-## Casos cubiertos
+- Paginacion mediante skip y limit.
+- Filtros aplicados directamente en MongoDB.
+- Conteo mediante countDocuments.
+- Proyecciones de campos en listados.
+- Consultas lean cuando corresponde.
+- Ejecucion concurrente de consultas independientes.
+- Ordenamiento determinista mediante _id.
+- Indices simples y compuestos.
+- Agregacion para calcular ocupacion de eventos.
+- Hashing asincrono de contrasenas.
+- Operaciones asincronas de almacenamiento.
+- Limites de archivos y volumen de respuestas.
+- Reduccion de logging en produccion.
 
-- Generación de usuarios, repartidores, pedidos y entregas mock.
-- Validación de cantidades incorrectas.
-- Inserción de datos mediante el endpoint seed.
-- Listado, creación y consulta individual de pedidos.
-- Actualización del estado de un pedido.
-- Rechazo de datos incompletos y cantidades inválidas.
-- Rechazo de estados e identificadores incorrectos.
-- Respuestas 404 para recursos inexistentes.
-- Respuestas 401 y 403 para autenticación y permisos.
-- Consulta de usuarios con rol administrador.
-- Verificación del endpoint de logging.
-- Acceso a Swagger UI y manejo de rutas inexistentes.
+Los listados de usuarios excluyen contrasenas y documentos privados.
 
-## Ejecutar las pruebas
+Los listados de pedidos excluyen productos y comprobantes para reducir el volumen de las respuestas.
 
-### Requisitos
+### Indices incorporados
 
-- Node.js 22.
-- npm.
-- Conexión a Internet para instalar las dependencias y descargar
-  el binario de MongoDB durante la instalación o primera ejecución.
+| Modelo | Indices |
+| --- | ---: |
+| User | 1 |
+| Order | 4 |
+| Delivery | 4 |
+| Product | 5 |
+| Event | 4 |
+| Ticket | 4 |
+| Total | 22 |
 
-Desde una copia del repositorio:
+Los indices permiten optimizar filtros, ordenamientos y consultas frecuentes.
 
-~~~bash
-npm ci
-npm test
-~~~
+### Benchmarks
 
-No es necesario iniciar el servidor Express manualmente ni configurar
-credenciales de MongoDB.
+Se realizaron pruebas automatizadas sobre conjuntos controlados de 1000 documentos, comparando consultas con indices y recorridos naturales de coleccion.
 
-El comando npm test ejecuta las pruebas funcionales con Mocha,
-Chai y Supertest, seguidas por las pruebas de Swagger con node:test.
+| Consulta | Con indice | Recorrido natural | Reduccion |
+| --- | ---: | ---: | ---: |
+| Productos por categoria | 10 | 1000 | 99% |
+| Productos por categoria y precio ascendente | 10 | 1000 | 99% |
+| Productos por categoria y precio descendente | 10 | 1000 | 99% |
+| Pedidos por usuario y fecha | 10 | 1000 | 99% |
 
-También pueden ejecutarse por separado:
+Los valores representan documentos examinados mediante explain, no tiempos de respuesta.
 
-~~~bash
-npm run test:functional
-npm run test:swagger
-~~~
+Las pruebas utilizan indices explicitamente seleccionados para demostrar su eficiencia. No garantizan la seleccion automatica del mismo plan para cualquier distribucion de datos.
 
-## Resultados de testing
+Para colecciones de gran volumen puede considerarse paginacion por cursor en lugar de offsets elevados.
 
-- 44 pruebas funcionales.
-- 9 pruebas de Swagger.
-- 53 pruebas automatizadas en total.
-- Validación de respuestas exitosas y errores HTTP.
-- Persistencia de datos y transacciones de MongoDB.
-- Autenticación y autorización.
-- Carga, validación y limpieza de archivos.
-- Entorno temporal independiente de la base de desarrollo.
+## 11. Gestion de archivos
 
-Para comprobar la repetibilidad:
-
-~~~bash
-npm test && npm test
-~~~
-
-Cada ejecución inicia su propia instancia temporal de MongoDB.
-
-## Documentación OpenAPI
-
-Los endpoints CRUD de pedidos se encuentran documentados en `src/docs/paths/orders.paths.js` y registrados en la configuración de Swagger.
-
-Con el servidor iniciado, consultar:
-
-http://localhost:4000/api/docs/
-
-
----
-
-# Pre-entrega Módulo 7 — Carga de archivos
-
-## Objetivo
-
-Implementar la carga de documentos de usuarios y comprobantes de pedidos mediante Multer, con validaciones, persistencia de metadatos, manejo centralizado de errores y pruebas automatizadas.
-
-## Tecnologías
-
-- Multer para procesar archivos multipart/form-data.
-- Express para gestionar las solicitudes HTTP.
-- MongoDB y Mongoose para almacenar metadatos.
-- Winston para registrar cargas y solicitudes rechazadas.
-- Mocha, Chai y Supertest para las pruebas funcionales.
-- Swagger y OpenAPI 3.0.3 para documentar los endpoints.
-
-## Configuración y almacenamiento
-
-La configuración de Multer se encuentra en `src/config/multer.config.js`.
-
-- `uploads/users/`: documentos de usuarios.
-- `uploads/orders/`: comprobantes de pedidos.
-
-Los archivos reciben nombres únicos y la carpeta `uploads/` está excluida de Git.
+La aplicacion utiliza Multer con almacenamiento en disco.
 
 ### Restricciones
 
-| Característica | Valor |
-| --- | --- |
-| Tamaño máximo | 5 MB |
-| Formatos permitidos | PDF, JPG/JPEG y PNG |
-| Campo de archivo | `file` |
-| Tipo de solicitud | `multipart/form-data` |
+- Un archivo por solicitud.
+- Campo multipart denominado file.
+- Tamano maximo de 5 MiB: 5242880 bytes.
+- Formatos PDF, JPEG y PNG.
+- Validacion de MIME y firma binaria.
+- Nombres generados mediante UUID y timestamp.
+- Metadatos almacenados en MongoDB.
+- Rutas de almacenamiento relativas y portables.
+- Limpieza de archivos ante errores de validacion o persistencia.
 
-Además del MIME declarado, el servicio verifica la firma inicial del archivo para detectar contenidos incompatibles con su formato.
+### Directorios
 
-## Endpoints
+```text
+uploads/
+  users/
+  orders/
+```
 
-### POST /api/users/:id/documents
+El directorio raiz puede configurarse mediante UPLOADS_DIR.
 
-Carga un documento asociado a un usuario existente. Requiere una cookie JWT válida y permisos de administrador.
+En produccion se recomienda utilizar almacenamiento externo al repositorio o un volumen persistente.
 
-Campos obligatorios:
+### Documento de usuario
 
-- `file`: archivo PDF, JPG o PNG.
-- `documentType`: `DNI`, `LICENSE` u `OTHER`.
-
-Ejemplo:
-
-~~~bash
-curl -i -X POST \
-  "http://localhost:4000/api/users/ID_USUARIO/documents" \
-  -H "Cookie: currentUser=TOKEN_JWT" \
+```bash
+curl -X POST \
+  -b admincookies.txt \
+  -F "file=@documento.pdf;type=application/pdf" \
   -F "documentType=DNI" \
-  -F "file=@./documento.pdf"
-~~~
+  "http://localhost:4000/api/users/USER_ID/documents"
+```
 
-Reemplazar los identificadores, el token y la ruta del archivo por valores válidos.
+Tipos documentales:
 
-Respuesta exitosa: HTTP 201, con el usuario actualizado en `payload`.
+- DNI.
+- LICENSE.
+- OTHER.
 
-### POST /api/orders/:id/proof
+### Comprobante de pedido
 
-Carga un comprobante asociado a un pedido existente.
+```bash
+curl -X POST \
+  -F "file=@comprobante.pdf;type=application/pdf" \
+  "http://localhost:4000/api/orders/ORDER_ID/proof"
+```
 
-Campo obligatorio: `file`.
+Reemplazar USER_ID y ORDER_ID por identificadores existentes y utilizar archivos locales validos.
 
-Ejemplo:
+### Respuestas
 
-~~~bash
-curl -i -X POST \
-  "http://localhost:4000/api/orders/ID_PEDIDO/proof" \
-  -F "file=@./comprobante.pdf"
-~~~
-
-Respuesta exitosa: HTTP 201, con el pedido actualizado en `payload`.
-
-**Advertencia de seguridad:** esta ruta todavía no requiere autenticación. Se deben incorporar controles de acceso antes de exponerla públicamente.
-
-## Metadatos
-
-El esquema `src/models/FileMetadata.js` registra:
-
-| Campo | Descripción |
+| Codigo | Significado |
 | --- | --- |
-| originalName | Nombre original |
-| filename | Nombre generado por el servidor |
-| path | Ruta del archivo |
-| mimeType | Tipo MIME |
-| size | Tamaño en bytes |
-| documentType | Tipo de documento |
-| uploadedAt | Fecha de carga |
+| 201 | Archivo almacenado correctamente |
+| 400 | Archivo o solicitud invalida |
+| 401 | Autenticacion requerida |
+| 403 | Permisos insuficientes |
+| 404 | Recurso inexistente |
+| 413 | Archivo superior al limite |
+| 500 | Error interno controlado |
 
-Los usuarios almacenan sus archivos en `documents` y los pedidos en `proofs`. Los comprobantes utilizan el tipo `ORDER_PROOF`.
+La validacion de firma binaria no sustituye un analisis antivirus ni una validacion completa del contenido.
 
-## Validaciones y errores
+Los archivos aceptados se conservan como documentos asociados a sus registros. Una politica de expiracion, eliminacion definitiva y retencion documental debe definirse segun los requisitos del negocio.
 
-| Código | HTTP | Motivo |
-| --- | --- | --- |
-| FILE_REQUIRED | 400 | Falta el archivo |
-| INVALID_FILE_TYPE | 400 | Formato o contenido inválido |
-| INVALID_DOCUMENT_TYPE | 400 | Tipo de documento inválido |
-| INVALID_FILE_FIELD | 400 | Campo incorrecto |
-| FILE_TOO_LARGE | 413 | Archivo superior a 5 MB |
-| USER_NOT_FOUND | 404 | Usuario inexistente |
-| ORDER_NOT_FOUND | 404 | Pedido inexistente |
-| UNAUTHORIZED | 401 | Falta autenticación |
-| FORBIDDEN | 403 | Permisos insuficientes |
-| FILE_SAVE_ERROR | 500 | Error de almacenamiento |
+## 12. Health Check
 
-El sistema intenta eliminar los archivos guardados cuando una operación falla, para evitar archivos residuales.
+Endpoint:
 
-## Swagger
+```bash
+curl -i http://localhost:4000/api/health
+```
 
-Los endpoints están documentados en `src/docs/paths/uploads.paths.js`.
+Respuesta HTTP 200 cuando MongoDB se encuentra conectado:
 
-Con el servidor iniciado, consultar:
+```json
+{
+  "status": "ok",
+  "message": "Servidor activo",
+  "environment": "production",
+  "uptime": 120,
+  "timestamp": "2026-01-01T12:00:00.000Z",
+  "services": {
+    "database": "connected"
+  }
+}
+```
 
+Respuesta HTTP 503 cuando la conexion no esta disponible:
+
+```json
+{
+  "status": "degraded",
+  "message": "Servicio temporalmente no disponible",
+  "environment": "production",
+  "uptime": 120,
+  "timestamp": "2026-01-01T12:00:00.000Z",
+  "services": {
+    "database": "unavailable"
+  }
+}
+```
+
+Los valores de uptime y timestamp son ilustrativos.
+
+El endpoint informa el estado de conexion de Mongoose, utiliza Cache-Control: no-store y no expone credenciales ni URI de conexion.
+
+Docker utiliza este endpoint para determinar el estado de salud del contenedor.
+
+## 13. Logging y manejo de errores
+
+Winston centraliza los registros de la aplicacion.
+
+Niveles disponibles:
+
+- fatal.
+- error.
+- warning.
+- info.
+- http.
+- debug.
+
+Configuracion predeterminada:
+
+- Desarrollo y testing: debug.
+- Produccion: info.
+
+Los logs se almacenan en LOGS_DIR y se emiten por consola.
+
+Se utiliza rotacion diaria, un limite de 20 MB por archivo y una retencion configurada de 14 dias.
+
+Los registros HTTP excluyen los query strings para evitar registrar parametros potencialmente sensibles.
+
+El manejo centralizado de errores devuelve respuestas JSON y evita exponer stack traces al cliente.
+
+## 14. Politica de endpoints internos
+
+| Recurso | development | test | production |
+| --- | --- | --- | --- |
+| API principal | Habilitado | Habilitado | Habilitado |
+| Health Check | Habilitado | Habilitado | Habilitado |
+| Mocks | Habilitado | Habilitado | Deshabilitado |
+| Logger de prueba | Habilitado | Habilitado | Deshabilitado |
+| Swagger | Habilitado por defecto | Habilitado por defecto | Deshabilitado por defecto |
+
+Los endpoints de mocks y logger de prueba no se montan en produccion y responden HTTP 404.
+
+Swagger puede habilitarse explicitamente mediante:
+
+```dotenv
+SWAGGER_ENABLED=true
+```
+
+Cuando Swagger se habilita en produccion, las rutas internas de mocks y logger se excluyen de la documentacion expuesta.
+
+## 15. Documentacion Swagger
+
+URL:
+
+```text
 http://localhost:4000/api/docs/
+```
 
-La documentación incluye los formularios multipart, tipos de documento,
-permisos, respuestas HTTP y ejemplos concretos de solicitudes.
+La especificacion utiliza OpenAPI 3.0.3.
 
-| Endpoint | Archivo de ejemplo | documentType |
-| --- | --- | --- |
-| POST /api/users/{id}/documents | dni.pdf | DNI |
-| POST /api/orders/{id}/proof | comprobante.pdf | No requerido |
+Incluye:
 
-Los nombres de archivo son ilustrativos. Desde Swagger UI se debe
-seleccionar un archivo real mediante el campo file.
+- 22 operaciones documentadas en la especificacion completa.
+- 16 operaciones expuestas cuando Swagger se habilita en produccion, tras excluir las seis operaciones internas.
+- 14 esquemas reutilizables.
+- Los seis listados principales.
+- Parametros de paginacion y filtros.
+- Autenticacion mediante cookie.
+- Solicitudes multipart.
+- Respuestas HTTP y errores.
+- Health Check.
+- URL relativa del servidor.
 
-Los ejemplos también se verifican mediante una prueba automatizada
-de la especificación OpenAPI.
+La especificacion cubre las operaciones principales, pero no representa todavia la totalidad de las rutas implementadas.
 
-## Pruebas automatizadas
+## 16. Testing automatizado
 
-Las pruebas funcionales se encuentran en tests/functional/uploads.test.js.
+Instalar las dependencias:
 
-El módulo incluye 15 casos funcionales que verifican:
+```bash
+npm ci
+```
 
-- Carga exitosa de documentos y comprobantes.
-- Persistencia de metadatos en MongoDB.
-- Validación de MIME y firma binaria.
-- Restricción de tamaño máximo de 5 MB.
-- Validación de campos y tipos de documento.
-- Rechazo de usuarios y pedidos inexistentes.
-- Autenticación y autorización.
-- Limpieza de archivos ante solicitudes rechazadas.
-- Limpieza de archivos ante fallos simulados de persistencia.
+Ejecutar todas las pruebas:
 
-### Ejecutar las pruebas funcionales
-
-~~~bash
-npm run test:functional
-~~~
-
-### Ejecutar las pruebas Swagger
-
-~~~bash
-npm run test:swagger
-~~~
-
-### Ejecutar la suite completa
-
-~~~bash
+```bash
 npm test
-~~~
+```
 
-La suite completa contiene 53 pruebas: 44 funcionales y 9 de Swagger.
+Ejecutar suites individuales:
 
-El entorno se configura automáticamente mediante mongodb-memory-server,
-sin necesidad de credenciales externas ni archivos de entorno para testing.
+```bash
+npm run test:config
+npm run test:functional
+npm run test:swagger
+npm run test:security
+```
 
-## Consideraciones para producción
+### Aislamiento
 
-- Incorporar autenticación y autorización a la carga de comprobantes.
-- Restringir el acceso a los archivos almacenados.
-- Evaluar almacenamiento externo y políticas de retención.
-- Incorporar análisis antivirus y controles adicionales.
-- Establecer límites de almacenamiento por usuario.
+El runner funcional crea automaticamente:
+
+- Un replica set temporal de MongoDB.
+- Una base de datos exclusiva denominada shipnow_test.
+- Un secreto JWT aleatorio.
+- Directorios temporales de uploads y logs.
+- Una configuracion de testing independiente.
+
+El correo se deshabilita durante las pruebas.
+
+No se requiere iniciar manualmente la API ni configurar MongoDB Atlas.
+
+Al finalizar se cierran los recursos temporales y se eliminan los directorios de prueba.
+
+### Resultados de la entrega
+
+| Suite | Pruebas aprobadas |
+| --- | ---: |
+| Configuracion | 58 |
+| Funcionales | 261 |
+| Swagger | 25 |
+| Seguridad | 24 |
+| Total | 368 |
+
+La regresion final registro 368 pruebas aprobadas, sin fallos ni pruebas omitidas reportadas.
+
+La suite funcional utiliza Mocha, Chai y Supertest. Las suites de configuracion, Swagger y seguridad utilizan Node.js Test Runner.
+
+El resultado representa pruebas ejecutadas, no un porcentaje de cobertura de codigo.
+
+### Auditoria de dependencias
+
+```bash
+npm audit
+npm audit --omit=dev
+```
+
+Durante la validacion final no se detectaron vulnerabilidades npm en las dependencias auditadas.
+
+Este resultado corresponde al momento de la auditoria y puede cambiar con nuevas publicaciones de seguridad.
+
+## 17. Docker
+
+### Caracteristicas de la imagen
+
+- Imagen base node:22-bookworm-slim.
+- Instalacion mediante npm ci --omit=dev.
+- Dependencias de produccion exclusivamente.
+- Usuario node sin privilegios root.
+- Codigo fuente sin permisos de escritura.
+- Puerto interno 4000.
+- Health Check integrado.
+- Configuracion mediante variables externas.
+- Volumenes para uploads y logs.
+
+### Construccion
+
+Desde la raiz del repositorio:
+
+```bash
+docker build -t shipnow:1.0.0 -t shipnow:latest .
+```
+
+Consultar la imagen:
+
+```bash
+docker image ls shipnow
+```
+
+### Ejecucion con MongoDB externo
+
+Configurar un archivo .env privado con una URI de MongoDB accesible desde Docker, un JWT_SECRET valido y las variables necesarias.
+
+```bash
+docker volume create shipnow-uploads
+docker volume create shipnow-logs
+
+docker run -d \
+  --init \
+  --name shipnow-api \
+  --publish 127.0.0.1:4000:4000 \
+  --env-file .env \
+  --env NODE_ENV=production \
+  --env PORT=4000 \
+  --env UPLOADS_DIR=/app/uploads \
+  --env LOGS_DIR=/app/logs \
+  --env LOG_LEVEL=info \
+  --env SWAGGER_ENABLED=true \
+  --mount type=volume,source=shipnow-uploads,target=/app/uploads \
+  --mount type=volume,source=shipnow-logs,target=/app/logs \
+  shipnow:1.0.0
+```
+
+Swagger se habilita explicitamente en este ejemplo para facilitar la evaluacion de la entrega.
+
+La URI no debe utilizar localhost para referirse a una base de datos ubicada fuera del contenedor.
+
+### Ejecucion completa con MongoDB en Docker
+
+Esta alternativa crea un entorno local de evaluacion aislado, sin necesidad de MongoDB Atlas.
+
+Utilizar nombres y volumenes exclusivos de prueba.
+
+Los comandos presuponen que no existen contenedores, redes ni volumenes con los nombres indicados y que el puerto 4000 se encuentra disponible.
+
+Si el puerto esta ocupado, puede utilizarse otro puerto del host, por ejemplo 14000, modificando tambien las URLs de verificacion.
+
+Las comprobaciones de disponibilidad realizan hasta 60 intentos. Si alguna falla, no continuar con el siguiente bloque hasta resolver el problema.
+
+```bash
+docker network create --internal shipnow-eval-network
+docker network create shipnow-eval-frontend
+
+docker volume create shipnow-eval-db
+docker volume create shipnow-eval-uploads
+docker volume create shipnow-eval-logs
+
+docker run -d \
+  --name shipnow-eval-mongo \
+  --network shipnow-eval-network \
+  --network-alias mongo \
+  --mount type=volume,source=shipnow-eval-db,target=/data/db \
+  mongo:8.0 \
+  --replSet rs0 \
+  --bind_ip_all
+```
+
+Esperar a que MongoDB acepte conexiones:
+
+```bash
+(
+set -e
+
+for ATTEMPT in $(seq 1 60)
+do
+  if docker exec shipnow-eval-mongo mongosh 'mongodb://127.0.0.1:27017/admin?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000' --quiet \
+    --eval 'quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)' \
+    >/dev/null 2>&1
+  then
+    echo "MongoDB disponible"
+    exit 0
+  fi
+
+  sleep 2
+done
+
+echo "ERROR: MongoDB no disponible"
+exit 1
+)
+```
+
+Inicializar el replica set:
+
+```bash
+docker exec shipnow-eval-mongo mongosh 'mongodb://127.0.0.1:27017/admin?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000' --quiet \
+  --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]})'
+```
+
+Esperar a que el nodo sea primario:
+
+```bash
+(
+set -e
+
+for ATTEMPT in $(seq 1 60)
+do
+  if docker exec shipnow-eval-mongo mongosh 'mongodb://127.0.0.1:27017/admin?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000' --quiet \
+    --eval 'quit(db.hello().isWritablePrimary === true ? 0 : 1)' \
+    >/dev/null 2>&1
+  then
+    echo "Replica set PRIMARY"
+    exit 0
+  fi
+
+  sleep 2
+done
+
+echo "ERROR: replica set sin nodo primario"
+exit 1
+)
+```
+
+Crear la API con un secreto temporal:
+
+```bash
+(
+set -e
+
+export JWT_SECRET="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(48).toString("hex"))')"
+
+docker create \
+  --init \
+  --name shipnow-eval-api \
+  --network shipnow-eval-frontend \
+  --publish 127.0.0.1:4000:4000 \
+  --env NODE_ENV=production \
+  --env PORT=4000 \
+  --env MONGODB_URI='mongodb://mongo:27017/shipnow_eval?replicaSet=rs0' \
+  --env JWT_SECRET \
+  --env JWT_EXPIRES_IN=1h \
+  --env MAIL_ENABLED=false \
+  --env LOG_LEVEL=info \
+  --env SWAGGER_ENABLED=true \
+  --mount type=volume,source=shipnow-eval-uploads,target=/app/uploads \
+  --mount type=volume,source=shipnow-eval-logs,target=/app/logs \
+  shipnow:1.0.0
+
+docker network connect --gw-priority -1 shipnow-eval-network shipnow-eval-api
+
+docker start shipnow-eval-api
+)
+```
+
+La red interna evita publicar MongoDB directamente al host. La API utiliza una segunda red para publicar su puerto exclusivamente en localhost.
+
+Esta configuracion es para evaluacion local. MongoDB no tiene autenticacion propia en este ejemplo y no debe exponerse a Internet.
+
+### Verificacion
+
+Esperar a que el contenedor se encuentre healthy:
+
+```bash
+docker ps
+
+docker inspect --format '{{.State.Health.Status}}' shipnow-eval-api
+```
+
+Consultar los endpoints:
+
+```bash
+curl -i http://127.0.0.1:4000/api/health
+
+curl "http://127.0.0.1:4000/api/products?page=1&limit=10"
+
+curl "http://127.0.0.1:4000/api/orders?page=1&limit=10"
+
+curl -i http://127.0.0.1:4000/api/docs/
+
+curl -i http://127.0.0.1:4000/api/mocks/users
+
+curl -i http://127.0.0.1:4000/api/logger/test
+```
+
+Resultados esperados:
+
+- Health Check: HTTP 200.
+- Productos y pedidos: HTTP 200.
+- Swagger habilitado: HTTP 200.
+- Mocks y logger interno: HTTP 404.
+
+Consultar logs:
+
+```bash
+docker logs shipnow-eval-api
+```
+
+### Persistencia
+
+| Volumen | Directorio |
+| --- | --- |
+| shipnow-eval-db | /data/db |
+| shipnow-eval-uploads | /app/uploads |
+| shipnow-eval-logs | /app/logs |
+
+Los volumenes permiten conservar datos y archivos fuera de la capa escribible del contenedor.
+
+Reiniciar la API:
+
+```bash
+docker restart shipnow-eval-api
+```
+
+### Detener el entorno
+
+```bash
+docker stop shipnow-eval-api shipnow-eval-mongo
+```
+
+Volver a iniciarlo:
+
+```bash
+(
+set -e
+docker start shipnow-eval-mongo
+
+READY=0
+for ATTEMPT in $(seq 1 60)
+do
+  if docker exec shipnow-eval-mongo mongosh 'mongodb://127.0.0.1:27017/admin?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000' --quiet --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)' >/dev/null 2>&1
+  then
+    READY=1
+    break
+  fi
+  sleep 2
+done
+
+test "$READY" = "1" || { echo "MongoDB no disponible"; exit 1; }
+
+docker start shipnow-eval-api
+)
+```
+
+### Limpieza
+
+Eliminar los contenedores y redes de evaluacion:
+
+```bash
+docker rm -f -v shipnow-eval-api shipnow-eval-mongo
+
+docker network rm shipnow-eval-frontend shipnow-eval-network
+```
+
+Los volumenes nombrados se conservan.
+
+Solo si se desea eliminar definitivamente los datos ficticios de evaluacion:
+
+```bash
+docker volume rm \
+  shipnow-eval-db \
+  shipnow-eval-uploads \
+  shipnow-eval-logs
+```
+
+La eliminacion de volumenes es irreversible.
+
+No utilizar comandos globales de limpieza si existen otros proyectos o datos que deban conservarse.
+
+### Archivos excluidos de Docker
+
+El archivo .dockerignore evita incorporar:
+
+- node_modules locales.
+- Archivos .env y configuraciones privadas.
+- Cookies y archivos de credenciales.
+- Historial de Git.
+- Logs y uploads locales.
+- Tests y scripts de testing.
+- Cobertura.
+- Archivos temporales y configuraciones de editores.
+
+La imagen contiene el codigo de la aplicacion y las dependencias necesarias para ejecutarla.
+
+## 18. Resultados de validacion del Modulo 8
+
+Fecha de validacion: 25 de noviembre de 2026.
+
+Entorno evaluado: macOS ARM64, Node.js 22.19.0, npm 10.9.3 y Docker Engine 29.9.3.
+
+| Validacion | Resultado |
+| --- | --- |
+| Pruebas automatizadas | 368/368 |
+| Indices incorporados | 22 |
+| Benchmarks de consultas | 4/4 |
+| Reduccion de documentos examinados | 99% en los escenarios evaluados |
+| Verificaciones HTTP Docker | 72/72 |
+| Carga y persistencia Docker | 55/55 |
+| Seguridad Docker | 104/104 |
+| Auditoria HTTP final | 30/30 |
+| Integridad de codigo mediante SHA-256 | 85/85 |
+| Integridad de archivos persistidos | 3/3 |
+| Vulnerabilidades npm detectadas | 0 |
+
+La imagen final se valido en Linux ARM64 mediante Docker Desktop.
+
+La API se ejecuto en modo production, con MongoDB aislado, usuario no root y volumenes persistentes.
+
+Se verifico la conservacion de archivos, metadatos y registros despues de reiniciar el contenedor.
+
+Se verifico el rechazo de archivos superiores a 5 MiB y la aceptacion del limite exacto.
+
+Se comprobaron los permisos ADMIN y USER, JWT invalidos, alterados y expirados, exclusion de contrasenas en respuestas y ausencia de los secretos y marcadores evaluados en los logs.
+
+Las verificaciones manuales y automatizadas pueden evaluar controles coincidentes y no deben interpretarse como pruebas independientes de cobertura.
+
+
+### Validacion definitiva de autenticacion y produccion
+
+La revision final detecto y corrigio un problema en el login:
+la consulta general de usuarios excluia el hash de la contrasena,
+necesario para la autenticacion con bcrypt.
+
+Se incorporo una consulta exclusiva para autenticacion,
+manteniendo la exclusion de contrasenas en las consultas generales
+y las respuestas publicas.
+
+La suite automatizada incluye 16 pruebas de autenticacion y
+sesiones y 30 pruebas adicionales de operaciones funcionales
+de productos, carritos, eventos y tickets.
+
+| Suite | Pruebas aprobadas |
+| --- | ---: |
+| Configuracion | 58 |
+| Funcionales | 261 |
+| Swagger | 25 |
+| Seguridad | 24 |
+| Total | 368 |
+
+Respecto de las 53 pruebas existentes al finalizar el modulo 7,
+se incorporaron 315 pruebas adicionales.
+
+La imagen Docker fue reconstruida despues de la correccion
+y se verifico la coincidencia SHA256 de 85 archivos.
+
+La validacion final en ambiente production se realizo con
+MongoDB 8.0, replica set, redes aisladas y volumenes temporales.
+
+| Grupo de comprobaciones | Resultado |
+| --- | ---: |
+| Validacion inicial | 3/3 |
+| Infraestructura aislada | 3/3 |
+| API en produccion | 4/4 |
+| Autenticacion real | 14/14 |
+| Endpoints y politica de produccion | 9/9 |
+| Reinicio y persistencia | 8/8 |
+| Limpieza y validacion final | 3/3 |
+| Total | 44/44 |
+
+Se verificaron el registro, login, current, logout,
+las cookies HttpOnly, Secure y SameSite Lax,
+las restricciones de permisos y la persistencia
+de usuarios despues del reinicio de MongoDB y la API.
+
+La imagen definitiva conserva las etiquetas
+shipnow:1.0.0, shipnow:latest y shipnow:module8.
+
+Las pruebas se realizaron con datos ficticios,
+sin utilizar la base de datos real ni credenciales privadas.
+Los contenedores, redes y volumenes temporales fueron eliminados.
+
+Estos resultados corresponden al entorno evaluado y no
+constituyen una certificacion integral de seguridad,
+cobertura total de codigo ni una prueba de carga concurrente.
+
+## 19. Consideraciones para un despliegue real
+
+El proyecto incorpora una base de preparacion para despliegue, pero no constituye una certificacion integral de seguridad.
+
+Antes de publicar el servicio en Internet se recomienda:
+
+- Revisar autenticacion y autorizacion de las operaciones comerciales publicas.
+- Configurar HTTPS y un proxy inverso.
+- Restringir CORS a los origenes autorizados.
+- Incorporar rate limiting y controles contra abuso.
+- Utilizar MongoDB con autenticacion y credenciales de acceso restringido.
+- Gestionar secretos mediante mecanismos seguros de infraestructura.
+- Definir backups y politicas de retencion de documentos.
+- Incorporar analisis antivirus para archivos.
+- Evaluar concurrencia en reservas y operaciones criticas.
+- Realizar pruebas de carga con volumenes representativos.
+- Auditar vulnerabilidades del sistema operativo de la imagen.
+- Validar otras arquitecturas si el despliegue lo requiere.
+- Verificar el servicio SMTP real cuando se habilite.
+
+Los resultados de rendimiento corresponden a escenarios controlados de testing.
+
+
+### Persistencia y retencion de archivos
+
+En desarrollo, los directorios locales de uploads y logs
+pueden estar dentro del directorio del proyecto, pero quedan
+excluidos del repositorio Git y del contexto de construccion Docker.
+
+En Docker se utilizan volumenes independientes del codigo fuente.
+Para un despliegue real se debe definir una politica de retencion,
+copias de seguridad, control de acceso y eliminacion de archivos.
+
+La aplicacion no implementa una politica automatica de expiracion
+de documentos ni un servicio antivirus.
+La validacion de firmas de archivo no sustituye un analisis
+integral de contenido malicioso.
+
+## 20. Repositorio
+
+https://github.com/Kevingamarra/shipnow-backend3
+
+Backend III - Testing y Escalabilidad.
+
+Entrega correspondiente al Modulo 8: Performance, escalabilidad y Docker.

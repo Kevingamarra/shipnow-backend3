@@ -1,3 +1,4 @@
+import { parsePagination, buildPagination } from "../utils/pagination.js";
 import {
   ROLES,
   EVENT_STATUS,
@@ -51,13 +52,8 @@ class TicketsService {
       );
     }
 
-    const activeTickets =
-      await ticketsRepository.getConfirmedByEvent(eventId);
-
-    const occupiedSeats = activeTickets.reduce(
-      (total, ticket) => total + ticket.quantity,
-      0
-    );
+    const occupiedSeats =
+      await ticketsRepository.getOccupiedSeatsByEvent(eventId);
 
     if (occupiedSeats + quantity > event.capacity) {
       throw createHttpError(409, "No hay cupos suficientes", "INSUFFICIENT_CAPACITY");
@@ -96,11 +92,19 @@ class TicketsService {
     return ticket;
   }
 
-  async getMyTickets(userId) {
-    return await ticketsRepository.getByUser(userId);
+  async getMyTickets(userId, query = {}) {
+    const pagination = parsePagination(query);
+
+    const { tickets, total } =
+      await ticketsRepository.getByUser(userId, pagination);
+
+    return {
+      payload: tickets,
+      pagination: buildPagination({ ...pagination, total })
+    };
   }
 
-  async getEventTickets(eventId, user) {
+  async getEventTickets(eventId, user, query = {}) {
     const event = await eventsRepository.getById(eventId);
 
     if (!event) {
@@ -122,7 +126,15 @@ class TicketsService {
       );
     }
 
-    return await ticketsRepository.getByEvent(eventId);
+    const pagination = parsePagination(query);
+
+    const { tickets, total } =
+      await ticketsRepository.getByEvent(eventId, pagination);
+
+    return {
+      payload: tickets,
+      pagination: buildPagination({ ...pagination, total })
+    };
   }
 
   async cancel(ticketId, user) {

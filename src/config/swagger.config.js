@@ -1,3 +1,5 @@
+import { applyListings } from "../docs/paths/listings.paths.js";
+import { fileURLToPath as resolveSwaggerPath } from "node:url";
 import uploadPaths from "../docs/paths/uploads.paths.js";
 import { applySchemaEnums } from "../docs/schemas/schema-enums.js";
 import sessionPaths from "../docs/paths/sessions.paths.js";
@@ -22,6 +24,10 @@ const swaggerOptions = {
       }
     ],
     tags: [
+      {
+        name: "Health",
+        description: "Monitoreo y disponibilidad de la API"
+      },
       {
         name: "Users",
         description: "Gestión y consulta de usuarios"
@@ -55,8 +61,8 @@ const swaggerOptions = {
     }
   },
   apis: [
-    "./src/docs/schemas/*.js",
-    "./src/docs/paths/*.js"
+    resolveSwaggerPath(new URL("../docs/schemas/*.js", import.meta.url)),
+    resolveSwaggerPath(new URL("../docs/paths/*.js", import.meta.url))
   ]
 };
 
@@ -66,3 +72,4 @@ swaggerSpec.paths = { ...swaggerSpec.paths, ...mockPaths, ...systemPaths, ...ses
 export default swaggerSpec;
 
 applySchemaEnums(swaggerSpec);
+applyListings(swaggerSpec);

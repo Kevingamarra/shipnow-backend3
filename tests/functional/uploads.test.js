@@ -1,3 +1,4 @@
+import { UPLOADS_ROOT } from "../../src/config/uploads.config.js";
 import { describe, it, before, after } from "mocha";
 import { expect } from "chai";
 import request from "supertest";
@@ -122,9 +123,10 @@ describe("Módulo 7 - carga de archivos", function () {
     expect(document.filename).to.be.a("string").and.not.empty;
     expect(document.uploadedAt).to.exist;
 
-    createdFiles.push(path.resolve(document.path));
+    expect(document.path).to.equal("users/" + document.filename);
+    createdFiles.push(path.resolve(UPLOADS_ROOT, document.path));
 
-    const stats = await fs.stat(path.resolve(document.path));
+    const stats = await fs.stat(path.resolve(UPLOADS_ROOT, document.path));
     expect(stats.isFile()).to.equal(true);
   });
 
@@ -146,9 +148,10 @@ describe("Módulo 7 - carga de archivos", function () {
     expect(proof.documentType).to.equal("ORDER_PROOF");
     expect(proof.mimeType).to.equal("application/pdf");
 
-    createdFiles.push(path.resolve(proof.path));
+    expect(proof.path).to.equal("orders/" + proof.filename);
+    createdFiles.push(path.resolve(UPLOADS_ROOT, proof.path));
 
-    const stats = await fs.stat(path.resolve(proof.path));
+    const stats = await fs.stat(path.resolve(UPLOADS_ROOT, proof.path));
     expect(stats.isFile()).to.equal(true);
   });
 
@@ -241,7 +244,7 @@ describe("Módulo 7 - carga de archivos", function () {
 
 
   it("No deja archivos residuales después de una carga rechazada", async function () {
-    const uploadDirectory = path.resolve("uploads/orders");
+    const uploadDirectory = path.join(UPLOADS_ROOT, "orders");
 
     const beforeFiles = await fs.readdir(uploadDirectory);
 
@@ -262,7 +265,7 @@ describe("Módulo 7 - carga de archivos", function () {
 
 
   it("Limpia el archivo si MongoDB falla al guardar un documento", async function () {
-    const uploadDirectory = path.resolve("uploads/users");
+    const uploadDirectory = path.join(UPLOADS_ROOT, "users");
     const beforeFiles = await fs.readdir(uploadDirectory);
 
     const mocked = mock.method(
@@ -291,7 +294,7 @@ describe("Módulo 7 - carga de archivos", function () {
   });
 
   it("Limpia el archivo si MongoDB falla al guardar un comprobante", async function () {
-    const uploadDirectory = path.resolve("uploads/orders");
+    const uploadDirectory = path.join(UPLOADS_ROOT, "orders");
     const beforeFiles = await fs.readdir(uploadDirectory);
 
     const mocked = mock.method(

@@ -2,11 +2,11 @@ import cartsService from "../services/carts.service.js";
 
 const getCarts = async (req, res, next) => {
   try {
-    const carts = await cartsService.getAll();
+    const result = await cartsService.getAll(req.query);
 
     res.json({
       status: "success",
-      payload: carts
+      ...result
     });
   } catch (error) {
     next(error);

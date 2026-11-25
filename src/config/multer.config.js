@@ -1,13 +1,11 @@
 import multer from "multer";
-import path from "node:path";
-import fs from "node:fs";
 import crypto from "node:crypto";
 
 import { createHttpError } from "../utils/httpError.js";
 
 export const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-const UPLOADS_ROOT = path.resolve(process.cwd(), "uploads");
+import { ensureUploadDirectory } from "./uploads.config.js";
 
 const ALLOWED_TYPES = new Map([
   ["application/pdf", ".pdf"],
@@ -18,14 +16,9 @@ const ALLOWED_TYPES = new Map([
 const createStorage = (folder) =>
   multer.diskStorage({
     destination(req, file, cb) {
-      const destination = path.join(UPLOADS_ROOT, folder);
-
-      try {
-        fs.mkdirSync(destination, { recursive: true });
-        cb(null, destination);
-      } catch (error) {
-        cb(error);
-      }
+      ensureUploadDirectory(folder)
+        .then(destination => cb(null, destination))
+        .catch(error => cb(error));
     },
 
     filename(req, file, cb) {

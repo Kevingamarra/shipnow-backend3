@@ -25,16 +25,16 @@ const logFormat = winston.format.combine(
   })
 );
 
-const logsDirectory = path.resolve(process.cwd(), "logs");
-const isProduction = env.NODE_ENV === "production";
+const logsDirectory = path.resolve(process.cwd(), env.LOGS_DIR);
+const logLevel = env.LOG_LEVEL;
 
 const logger = winston.createLogger({
   levels,
-  level: isProduction ? "info" : "debug",
+  level: logLevel,
   format: logFormat,
   transports: [
     new winston.transports.Console({
-      level: isProduction ? "info" : "debug",
+      level: logLevel,
       format: logFormat
     }),
     new DailyRotateFile({
@@ -43,7 +43,7 @@ const logger = winston.createLogger({
       datePattern: "YYYY-MM-DD",
       maxSize: "20m",
       maxFiles: "14d",
-      level: isProduction ? "info" : "debug"
+      level: logLevel
     }),
     new DailyRotateFile({
       dirname: logsDirectory,

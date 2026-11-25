@@ -1,0 +1,46 @@
+# Excluir todo por defecto.
+**
+
+# Archivos necesarios para construir la aplicacion.
+!Dockerfile
+!.dockerignore
+!package.json
+!package-lock.json
+!src/
+!src/**
+
+# Dependencias locales.
+**/node_modules
+
+# Variables de entorno y credenciales.
+**/.env
+**/.env.*
+**/*cookies*.txt
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/.npmrc
+
+# Control de versiones.
+**/.git
+**/.gitignore
+
+# Almacenamiento generado en ejecucion.
+**/logs
+**/uploads
+**/*.log
+
+# Testing y cobertura.
+**/tests
+**/coverage
+**/scripts
+
+# Archivos temporales y del sistema.
+**/tmp
+**/temp
+**/*.tmp
+**/*.bak
+**/.DS_Store
+**/.vscode
+**/.idea

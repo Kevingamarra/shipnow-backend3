@@ -1,8 +1,18 @@
 import Cart from "../models/Cart.js";
 
 class CartsRepository {
-  async getAll() {
-    return await Cart.find().populate("products.product");
+  async getAll({ skip, limit }) {
+    const [carts, total] = await Promise.all([
+      Cart.find()
+        .sort({ _id: 1 })
+        .skip(skip)
+        .limit(limit)
+        .populate("products.product")
+        .lean(),
+      Cart.countDocuments()
+    ]);
+
+    return { carts, total };
   }
 
   async getById(id) {

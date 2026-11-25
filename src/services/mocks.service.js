@@ -27,16 +27,22 @@ class MocksService {
     return qty;
   }
 
-  generateUsers(qty = 1) {
+  async generateUsers(qty = 1) {
     qty = this.validateQty(qty);
-    const result = Array.from({ length: qty }, () => generateMockUser());
+    const result = [];
+    for (let i = 0; i < qty; i++) {
+      result.push(await generateMockUser());
+    }
     logger.debug("Usuarios mock generados", { quantity: result.length });
     return result;
   }
 
-  generateDrivers(qty = 1) {
+  async generateDrivers(qty = 1) {
     qty = this.validateQty(qty);
-    const result = Array.from({ length: qty }, () => generateMockDriver());
+    const result = [];
+    for (let i = 0; i < qty; i++) {
+      result.push(await generateMockDriver());
+    }
     logger.debug("Repartidores mock generados", { quantity: result.length });
     return result;
   }
@@ -68,8 +74,8 @@ class MocksService {
       let result;
 
       await session.withTransaction(async () => {
-        const users = this.generateUsers(qty);
-        const drivers = this.generateDrivers(qty);
+        const users = await this.generateUsers(qty);
+        const drivers = await this.generateDrivers(qty);
 
         const insertedUsers =
           await mocksRepository.insertUsers(users, session);

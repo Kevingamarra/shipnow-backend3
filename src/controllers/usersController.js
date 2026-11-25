@@ -3,11 +3,11 @@ import usersService from "../services/users.service.js";
 
 export const getUsers = async (req, res, next) => {
   try {
-    const users = await usersService.getAll();
+    const result = await usersService.getAll(req.query);
 
     res.json({
       status: "success",
-      payload: users
+      ...result
     });
   } catch (error) {
     next(error);

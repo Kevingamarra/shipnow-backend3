@@ -8,6 +8,10 @@ import {
 import mongoose from "mongoose";
 import ordersRepository from "../repositories/orders.repository.js";
 import { ORDER_STATUS, ORDER_PRIORITY } from "../constants/index.js";
+import {
+  parsePagination,
+  buildPagination
+} from "../utils/pagination.js";
 import { createHttpError } from "../utils/httpError.js";
 
 class OrdersService {
@@ -47,8 +51,67 @@ class OrdersService {
     }
   }
 
-  async getAll() {
-    return ordersRepository.getAll();
+  async getAll(query = {}) {
+    const pagination = parsePagination(query);
+    const filters = {};
+
+    if (query.status !== undefined) {
+      if (
+        typeof query.status !== "string" ||
+        !Object.values(ORDER_STATUS).includes(query.status)
+      ) {
+        throw createHttpError(
+          400,
+          "El estado del pedido no es válido",
+          "BAD_REQUEST"
+        );
+      }
+
+      filters.status = query.status;
+    }
+
+    if (query.priority !== undefined) {
+      if (
+        typeof query.priority !== "string" ||
+        !Object.values(ORDER_PRIORITY).includes(query.priority)
+      ) {
+        throw createHttpError(
+          400,
+          "La prioridad del pedido no es válida",
+          "BAD_REQUEST"
+        );
+      }
+
+      filters.priority = query.priority;
+    }
+
+    if (query.user !== undefined) {
+      if (
+        typeof query.user !== "string" ||
+        !mongoose.isObjectIdOrHexString(query.user)
+      ) {
+        throw createHttpError(
+          400,
+          "El ID del usuario no es válido",
+          "BAD_REQUEST"
+        );
+      }
+
+      filters.user = query.user;
+    }
+
+    const { orders, total } = await ordersRepository.getAll(
+      filters,
+      pagination
+    );
+
+    return {
+      payload: orders,
+      pagination: buildPagination({
+        ...pagination,
+        total
+      })
+    };
   }
 
   async getById(id) {

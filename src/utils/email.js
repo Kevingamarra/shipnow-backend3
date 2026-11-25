@@ -1,21 +1,31 @@
 import nodemailer from "nodemailer";
 import env from "../config/env.config.js";
 
-const transporter = nodemailer.createTransport({
-  host: env.MAIL_HOST,
-  port: Number(env.MAIL_PORT),
-  secure: false,
-  auth: {
-    user: env.MAIL_USER,
-    pass: env.MAIL_PASS
-  }
-});
+const transporter = env.MAIL_ENABLED
+  ? nodemailer.createTransport({
+      host: env.MAIL_HOST,
+      port: env.MAIL_PORT,
+      secure: env.MAIL_SECURE,
+      requireTLS: env.NODE_ENV === "production" && !env.MAIL_SECURE,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
+      auth: {
+        user: env.MAIL_USER,
+        pass: env.MAIL_PASS
+      }
+    })
+  : null;
 
 export const sendTicketEmail = async (
   to,
   event,
   reservationCode
 ) => {
+  if (!transporter) {
+    return { sent: false, reason: "MAIL_DISABLED" };
+  }
+
   await transporter.sendMail({
     from: env.MAIL_FROM,
     to,
@@ -34,4 +44,6 @@ export const sendTicketEmail = async (
       <p><strong>Código de reserva:</strong> ${reservationCode}</p>
     `
   });
+
+  return { sent: true };
 };

@@ -49,7 +49,7 @@ const errorHandler = (err, req, res, next) => {
     code,
     status,
     method: req.method,
-    path: req.originalUrl
+    path: req.originalUrl.split("?")[0]
   };
 
   if (status >= 500) {
