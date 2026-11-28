@@ -830,8 +830,7 @@ El runner funcional utiliza una base de datos temporal y
 genera su propio secreto JWT.
 
 La instalacion, las pruebas y las auditorias fueron verificadas
-localmente. La ejecucion remota debe comprobarse en GitHub Actions
-despues de publicar el workflow.
+localmente. La ejecucion remota fue aprobada: [GitHub Actions #1](https://github.com/Kevingamarra/shipnow-backend3/actions/runs/46168959880).
 
 Historial de ejecuciones:
 
@@ -1415,8 +1414,51 @@ eliminados, conservando la imagen shipnow:compose.
 No se modificaron los archivos originales de la aplicacion
 ni se utilizaron credenciales privadas o bases de datos reales.
 
-La ejecucion remota de GitHub Actions se verificara despues
-de publicar las mejoras en el repositorio.
+La ejecucion remota fue aprobada: [GitHub Actions #1](https://github.com/Kevingamarra/shipnow-backend3/actions/runs/46168959880).
+
+#### Evidencia oficial de GitHub Actions
+
+El 28/11/2026 se verifico la primera ejecucion remota
+del workflow ShipNow CI mediante la API de GitHub.
+
+| Indicador | Resultado |
+| --- | --- |
+| Workflow | ShipNow CI |
+| Ejecucion | #1 |
+| Run ID | 46168959880 |
+| Rama | main |
+| Evento | push |
+| Commit validado | `17285d9206d716bad17f6fce9a46d889c5b96456` |
+| Entorno configurado | Ubuntu 24.04 / Node.js 22 |
+| Estado | completed |
+| Resultado | success |
+| Pasos principales | 13/13 aprobados |
+| Inicio UTC | 2026-11-28T17:09:23Z |
+| Actualizacion UTC | 2026-11-28T17:09:53Z |
+
+Ejecucion oficial: [46168959880](https://github.com/Kevingamarra/shipnow-backend3/actions/runs/46168959880).
+
+Resultados confirmados por la API de GitHub:
+
+- Instalacion y verificacion de dependencias aprobadas.
+- Validacion de sintaxis JavaScript aprobada.
+- Suite de configuracion aprobada.
+- Suite funcional aprobada.
+- Suite Swagger aprobada.
+- Suite de seguridad aprobada.
+- Auditoria completa de dependencias aprobada.
+- Auditoria de dependencias de produccion aprobada.
+- Integridad del repositorio aprobada.
+
+Las 368 pruebas individuales corresponden al recuento
+verificado localmente. La API de GitHub confirma el
+resultado exitoso de las cuatro suites remotas.
+La descarga de logs sin autenticacion devolvio HTTP 403,
+por lo que no se verificaron sus recuentos individuales
+ni los recuentos exactos de las auditorias remotas.
+
+La evidencia corresponde al commit indicado y puede
+consultarse en el historial oficial de GitHub Actions.
 
 ## 19. Consideraciones para un despliegue real
 
