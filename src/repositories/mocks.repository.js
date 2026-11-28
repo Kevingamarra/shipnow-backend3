@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import User from "../models/User.js";
 import Order from "../models/Order.js";
 import Delivery from "../models/Delivery.js";
+import Product from "../models/Product.js";
 
 class MocksRepository {
   createObjectId() {
@@ -22,6 +23,10 @@ class MocksRepository {
 
   async insertUsers(users, session) {
     return User.insertMany(users, { session });
+  }
+
+  async insertProducts(products, session) {
+    return Product.insertMany(products, { session });
   }
 
   async insertOrders(orders, session) {

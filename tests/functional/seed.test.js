@@ -6,6 +6,7 @@ import app from "../../src/app.js";
 import User from "../../src/models/User.js";
 import Order from "../../src/models/Order.js";
 import Delivery from "../../src/models/Delivery.js";
+import Product from "../../src/models/Product.js";
 import { assertTestDatabase } from "../helpers/testDatabase.js";
 
 const api = request(app);
@@ -14,6 +15,7 @@ describe("Mocks - seed en MongoDB", function () {
   const createdUserIds = [];
   const createdOrderIds = [];
   const createdDeliveryIds = [];
+  const createdProductIds = [];
 
   before(async function () {
   });
@@ -27,6 +29,12 @@ describe("Mocks - seed en MongoDB", function () {
       if (createdOrderIds.length) {
         await Order.deleteMany({ _id: { $in: createdOrderIds } });
       }
+      if (createdProductIds.length) {
+        await Product.deleteMany({
+          _id: { $in: createdProductIds }
+        });
+      }
+
       if (createdUserIds.length) {
         await User.deleteMany({ _id: { $in: createdUserIds } });
       }
@@ -66,6 +74,10 @@ describe("Mocks - seed en MongoDB", function () {
 
     for (const order of newOrders) {
       createdOrderIds.push(order._id);
+
+      for (const item of order.products) {
+        createdProductIds.push(item.product);
+      }
     }
 
     const orderIds = newOrders.map(order => order._id);
@@ -90,5 +102,47 @@ describe("Mocks - seed en MongoDB", function () {
     expect(newUsers).to.have.lengthOf(2);
     expect(newOrders).to.have.lengthOf(1);
     expect(newDeliveries).to.have.lengthOf(1);
+
+    expect(response.body.productos).to.equal(1);
+
+    const order = newOrders[0];
+    const delivery = newDeliveries[0];
+
+    expect(order.products).to.have.lengthOf(1);
+
+    const product = await Product.findById(
+      order.products[0].product
+    ).lean();
+
+    expect(product).to.exist;
+    expect(order.total).to.equal(
+      product.price * order.products[0].quantity
+    );
+
+    const customer = newUsers.find(
+      user => String(user._id) === String(order.user)
+    );
+
+    const driver = newUsers.find(
+      user => String(user._id) === String(delivery.driver)
+    );
+
+    expect(customer.role).to.equal("USER");
+    expect(driver.role).to.equal("DRIVER");
+    expect(String(delivery.order)).to.equal(String(order._id));
+
+    expect(delivery.trackingCode)
+      .to.match(/^SN-[A-F0-9]{16}$/);
+
+    expect(delivery.trackingHistory).to.have.lengthOf(1);
+
+    const initial = delivery.trackingHistory[0];
+
+    expect(initial.previousStatus).to.equal(null);
+    expect(initial.status).to.equal("PENDING");
+    expect(initial.changedBy).to.equal(null);
+
+    expect(initial.occurredAt.getTime())
+      .to.equal(delivery.createdAt.getTime());
   });
 });

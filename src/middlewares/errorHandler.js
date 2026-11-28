@@ -28,6 +28,25 @@ const errorHandler = (err, req, res, next) => {
     }
 
     status = ERROR_DICTIONARY[code].status;
+  } else if (
+    err?.type === "entity.parse.failed" &&
+    err?.status === 400
+  ) {
+    code = "INVALID_JSON";
+    status = 400;
+  } else if (
+    err?.type === "entity.too.large" &&
+    err?.status === 413
+  ) {
+    code = "PAYLOAD_TOO_LARGE";
+    status = 413;
+  } else if (
+    ["encoding.unsupported", "charset.unsupported"]
+      .includes(err?.type) &&
+    err?.status === 415
+  ) {
+    code = "UNSUPPORTED_ENCODING";
+    status = 415;
   } else if (err?.name === "ValidationError") {
     code = "VALIDATION_ERROR";
     status = 400;
@@ -39,11 +58,22 @@ const errorHandler = (err, req, res, next) => {
     status = 409;
   }
 
-  const definition =
-    ERROR_DICTIONARY[code] ?? ERROR_DICTIONARY.INTERNAL_ERROR;
+  if (
+    !Object.hasOwn(ERROR_DICTIONARY, code) ||
+    !Number.isInteger(status) ||
+    status < 400 ||
+    status > 599
+  ) {
+    code = "INTERNAL_ERROR";
+    status = 500;
+  }
+
+  const definition = ERROR_DICTIONARY[code];
 
   const message =
-    err instanceof CustomError ? err.message : definition.message;
+    err instanceof CustomError && status < 500
+      ? err.message
+      : definition.message;
 
   const context = {
     code,
@@ -54,9 +84,7 @@ const errorHandler = (err, req, res, next) => {
 
   if (status >= 500) {
     (req.logger ?? logger).error("Error inesperado al procesar una solicitud", {
-      ...context,
-      error: err.message,
-      stack: err.stack
+      ...context
     });
   } else {
     (req.logger ?? logger).warning("Solicitud rechazada", context);

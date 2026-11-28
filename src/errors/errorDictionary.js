@@ -151,6 +151,18 @@ const ERROR_DICTIONARY = Object.freeze({
     status: 500,
     message: "No se pudo guardar el archivo"
   },
+  INVALID_JSON: {
+    status: 400,
+    message: "El cuerpo JSON no es válido"
+  },
+  PAYLOAD_TOO_LARGE: {
+    status: 413,
+    message: "El cuerpo de la solicitud supera el límite permitido"
+  },
+  UNSUPPORTED_ENCODING: {
+    status: 415,
+    message: "La codificación de la solicitud no es compatible"
+  },
   INTERNAL_ERROR: {
     status: 500,
     message: "Error interno del servidor"

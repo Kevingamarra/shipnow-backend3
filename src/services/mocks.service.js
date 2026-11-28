@@ -2,6 +2,7 @@ import {
   generateMockUser,
   generateMockDriver,
   generateMockOrder,
+  generateMockProduct,
   generateMockDelivery
 } from "../mocks/mocks.generator.js";
 
@@ -11,10 +12,15 @@ import logger from "../utils/logger.js";
 
 class MocksService {
   validateQty(value = 1) {
-    const qty = Number(value);
+    const validType =
+      typeof value === "number" ||
+      (typeof value === "string" &&
+        /^[1-9][0-9]{0,2}$/.test(value));
+
+    const qty = validType ? Number(value) : NaN;
 
     if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
-      logger.warning("Cantidad inválida solicitada para mocks", { value });
+      logger.warning("Cantidad inválida solicitada para mocks");
       throw createHttpError(
         400,
         "qty debe ser un número entero entre 1 y 100",
@@ -70,7 +76,13 @@ class MocksService {
 
   generateOrders(qty = 1, userId) {
     qty = this.validateQty(qty);
-    const result = Array.from({ length: qty }, () => generateMockOrder(userId));
+
+    const result = Array.from({ length: qty }, () =>
+      generateMockOrder(
+        userId,
+        mocksRepository.createObjectId()
+      )
+    );
     logger.debug("Pedidos mock generados", { quantity: result.length });
     return result;
   }
@@ -90,10 +102,16 @@ class MocksService {
     qty = this.validateQty(qty);
 
     try {
+      const users = await this.generateUsers(qty);
+      const drivers = await this.generateDrivers(qty);
+
+      const products = Array.from(
+        { length: qty },
+        () => generateMockProduct()
+      );
+
       const result = await mocksRepository.runInTransaction(
         async (session) => {
-        const users = await this.generateUsers(qty);
-        const drivers = await this.generateDrivers(qty);
 
         const insertedUsers =
           await mocksRepository.insertUsers(users, session);
@@ -101,8 +119,15 @@ class MocksService {
         const insertedDrivers =
           await mocksRepository.insertUsers(drivers, session);
 
-        const ordersData = insertedUsers.map((user) =>
-          generateMockOrder(user._id)
+        const insertedProducts =
+          await mocksRepository.insertProducts(products, session);
+
+        const ordersData = insertedUsers.map((user, index) =>
+          generateMockOrder(
+            user._id,
+            insertedProducts[index]._id,
+            insertedProducts[index].price
+          )
         );
 
         const insertedOrders =
@@ -122,6 +147,7 @@ class MocksService {
           );
 
         return {
+          productos: insertedProducts.length,
           usuarios: insertedUsers.length,
           repartidores: insertedDrivers.length,
           pedidos: insertedOrders.length,
@@ -133,7 +159,9 @@ class MocksService {
       logger.info("Seed de datos mock completado", result);
       return result;
     } catch (error) {
-      logger.error("Falló el seed de datos mock", { message: error.message });
+      logger.error("Falló el seed de datos mock", {
+        code: "MOCK_SEED_FAILED"
+      });
       if (error?.name === "CustomError") {
         throw error;
       }

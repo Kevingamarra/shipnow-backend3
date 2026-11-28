@@ -3,7 +3,11 @@ import ERROR_DICTIONARY from "../errors/errorDictionary.js";
 
 export const createHttpError = (status, message, code) => {
   const dictionaryEntry = code
-    ? ERROR_DICTIONARY[code]
+    ? (
+        Object.hasOwn(ERROR_DICTIONARY, code)
+          ? ERROR_DICTIONARY[code]
+          : undefined
+      )
     : Object.entries(ERROR_DICTIONARY).find(
         ([, definition]) =>
           definition.status === status &&
