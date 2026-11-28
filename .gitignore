@@ -13,3 +13,34 @@ logs/
 
 # Archivos cargados mediante Multer
 uploads/
+
+# Variables de entorno privadas
+.env.*
+
+# Dependencias y cobertura
+node_modules/
+coverage/
+.nyc_output/
+
+# Archivos temporales
+tmp/
+temp/
+*.tmp
+*.bak
+*.log
+
+# Archivos del sistema y editores
+.DS_Store
+.vscode/
+.idea/
+
+# Credenciales y certificados privados
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+*cookies*.txt
+
+# Archivo de configuracion publico
+!/.env.example

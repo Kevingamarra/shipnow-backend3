@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import mocksService from "../services/mocks.service.js";
 
 const removePasswords = (users) =>
@@ -34,12 +33,7 @@ export const getMockOrders = async (req, res, next) => {
   try {
     const qty = mocksService.validateQty(req.query.qty);
 
-    const payload = Array.from({ length: qty }, () =>
-      mocksService.generateOrders(
-        1,
-        new mongoose.Types.ObjectId()
-      )[0]
-    );
+    const payload = mocksService.generateStandaloneOrders(qty);
 
     res.json({
       status: "success",
@@ -54,13 +48,7 @@ export const getMockDeliveries = async (req, res, next) => {
   try {
     const qty = mocksService.validateQty(req.query.qty);
 
-    const payload = Array.from({ length: qty }, () =>
-      mocksService.generateDeliveries(
-        1,
-        new mongoose.Types.ObjectId(),
-        new mongoose.Types.ObjectId()
-      )[0]
-    );
+    const payload = mocksService.generateStandaloneDeliveries(qty);
 
     res.json({
       status: "success",

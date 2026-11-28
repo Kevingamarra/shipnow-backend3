@@ -4,6 +4,10 @@ import { createHash, isValidPassword } from "../utils/hash.js";
 import { createHttpError } from "../utils/httpError.js";
 
 class SessionsService {
+  async getCurrentUser(id) {
+    return usersRepository.getById(id);
+  }
+
   async register({ first_name, last_name, email, password } = {}) {
     if (
       !first_name ||

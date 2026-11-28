@@ -1,5 +1,3 @@
-import mongoose from "mongoose";
-
 import {
   generateMockUser,
   generateMockDriver,
@@ -47,6 +45,29 @@ class MocksService {
     return result;
   }
 
+  generateStandaloneOrders(qty = 1) {
+    qty = this.validateQty(qty);
+
+    return Array.from({ length: qty }, () =>
+      this.generateOrders(
+        1,
+        mocksRepository.createObjectId()
+      )[0]
+    );
+  }
+
+  generateStandaloneDeliveries(qty = 1) {
+    qty = this.validateQty(qty);
+
+    return Array.from({ length: qty }, () =>
+      this.generateDeliveries(
+        1,
+        mocksRepository.createObjectId(),
+        mocksRepository.createObjectId()
+      )[0]
+    );
+  }
+
   generateOrders(qty = 1, userId) {
     qty = this.validateQty(qty);
     const result = Array.from({ length: qty }, () => generateMockOrder(userId));
@@ -68,12 +89,9 @@ class MocksService {
   async seed(qty = 1) {
     qty = this.validateQty(qty);
 
-    const session = await mongoose.startSession();
-
     try {
-      let result;
-
-      await session.withTransaction(async () => {
+      const result = await mocksRepository.runInTransaction(
+        async (session) => {
         const users = await this.generateUsers(qty);
         const drivers = await this.generateDrivers(qty);
 
@@ -103,13 +121,14 @@ class MocksService {
             session
           );
 
-        result = {
+        return {
           usuarios: insertedUsers.length,
           repartidores: insertedDrivers.length,
           pedidos: insertedOrders.length,
           entregas: insertedDeliveries.length
         };
-      });
+        }
+      );
 
       logger.info("Seed de datos mock completado", result);
       return result;
@@ -124,8 +143,6 @@ class MocksService {
         "No se pudieron insertar los datos de prueba",
         "MOCK_SEED_FAILED"
       );
-    } finally {
-      await session.endSession();
     }
   }
 }

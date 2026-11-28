@@ -2,7 +2,6 @@ import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import { Strategy as JwtStrategy, ExtractJwt } from "passport-jwt";
 
-import usersRepository from "../repositories/users.repository.js";
 import sessionsService from "../services/sessions.service.js";
 import env from "./env.config.js";
 
@@ -79,7 +78,7 @@ const initializePassport = () => {
       },
       async (payload, done) => {
         try {
-          const user = await usersRepository.getById(
+          const user = await sessionsService.getCurrentUser(
             payload.id
           );
 
