@@ -1,3 +1,5 @@
+import { DELIVERY_STATUS } from "../../constants/index.js";
+
 export const applySchemaEnums = (spec) => {
   const schemas = spec.components.schemas;
   spec.components.responses ??= {};
@@ -13,6 +15,6 @@ export const applySchemaEnums = (spec) => {
   schemas.Delivery.properties.status.description = "Estado permitido de la entrega. Mongoose rechaza valores fuera del enum durante la validación. Actualmente no existe un endpoint HTTP para modificarlo.";
   schemas.Order.properties.priority.enum = ["LOW", "MEDIUM", "HIGH"];
   schemas.Order.properties.priority.example = "MEDIUM";
-  schemas.Delivery.properties.status.enum = ["PENDING", "CONFIRMED", "PREPARING", "DELIVERED", "CANCELLED"];
+  schemas.Delivery.properties.status.enum = Object.values(DELIVERY_STATUS);
   schemas.Delivery.properties.status.example = "PENDING";
 };

@@ -1,4 +1,7 @@
-import { DELIVERY_STATUS } from "../constants/index.js";
+import {
+  DELIVERY_STATUS,
+  DELIVERY_TERMINAL_STATES
+} from "../constants/index.js";
 import { createHttpError } from "./httpError.js";
 
 const invalid = (message) =>
@@ -211,4 +214,141 @@ export function validateTrackingDetails(data = {}) {
     notes: normalizeText(data.notes, "notes", 500),
     location: normalizeText(data.location, "location", 200)
   };
+}
+
+const DELIVERY_UPDATE_FIELDS = Object.freeze([
+  "driver",
+  "estimatedDeliveryAt"
+]);
+
+const DELIVERY_REASSIGNMENT_STATES = Object.freeze([
+  DELIVERY_STATUS.PENDING,
+  DELIVERY_STATUS.CONFIRMED,
+  DELIVERY_STATUS.PREPARING,
+  DELIVERY_STATUS.FAILED
+]);
+
+export function validateDeliveryUpdate(data) {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data) ||
+    ![Object.prototype, null].includes(
+      Object.getPrototypeOf(data)
+    )
+  ) {
+    throw invalid("Los datos de actualizacion no son validos");
+  }
+
+  const fields = Reflect.ownKeys(data);
+
+  if (fields.length === 0) {
+    throw invalid("Debe indicar al menos un campo");
+  }
+
+  if (
+    fields.some(
+      field =>
+        !DELIVERY_UPDATE_FIELDS.includes(field) ||
+        data[field] === undefined
+    )
+  ) {
+    throw invalid("Campos de actualizacion no permitidos");
+  }
+
+  const changes = {};
+
+  if (Object.hasOwn(data, "driver")) {
+    changes.driver = validateDeliveryId(
+      data.driver,
+      "driver"
+    );
+  }
+
+  if (Object.hasOwn(data, "estimatedDeliveryAt")) {
+    changes.estimatedDeliveryAt = parseDeliveryDate(
+      data.estimatedDeliveryAt,
+      "estimatedDeliveryAt"
+    );
+  }
+
+  return changes;
+}
+
+export function validateDeliveryVersion(version) {
+  if (
+    !Number.isSafeInteger(version) ||
+    version < 0 ||
+    version >= Number.MAX_SAFE_INTEGER
+  ) {
+    throw createHttpError(
+      409,
+      "La version del envio no permite actualizarlo",
+      "RESOURCE_CONFLICT"
+    );
+  }
+
+  return version;
+}
+
+export function assertDeliveryUpdateAllowed(
+  delivery,
+  changes
+) {
+  if (
+    !delivery ||
+    !Object.values(DELIVERY_STATUS).includes(
+      delivery.status
+    )
+  ) {
+    throw createHttpError(
+      409,
+      "El envio no tiene un estado valido",
+      "RESOURCE_CONFLICT"
+    );
+  }
+
+  if (
+    DELIVERY_TERMINAL_STATES.includes(
+      delivery.status
+    )
+  ) {
+    throw createHttpError(
+      409,
+      "No se puede actualizar un envio finalizado",
+      "RESOURCE_CONFLICT"
+    );
+  }
+
+  validateDeliveryVersion(delivery.__v);
+
+  if (
+    Object.hasOwn(changes, "driver") &&
+    !DELIVERY_REASSIGNMENT_STATES.includes(
+      delivery.status
+    )
+  ) {
+    throw createHttpError(
+      409,
+      "No se puede reasignar el repartidor en este estado",
+      "RESOURCE_CONFLICT"
+    );
+  }
+
+  if (Object.hasOwn(changes, "estimatedDeliveryAt")) {
+    if (!delivery.createdAt) {
+      throw createHttpError(
+        409,
+        "El envio no tiene una fecha de creacion valida",
+        "RESOURCE_CONFLICT"
+      );
+    }
+
+    validateDeliveryDates({
+      ...delivery,
+      estimatedDeliveryAt: changes.estimatedDeliveryAt
+    });
+  }
+
+  return true;
 }

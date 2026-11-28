@@ -72,7 +72,10 @@ export class DeliveryMigrationRepository {
 
         const existing = await collection.findOne(
           {
-            trackingCode,
+            trackingCode: {
+              $eq: trackingCode,
+              $type: "string"
+            },
             _id: { $ne: document._id }
           },
           {

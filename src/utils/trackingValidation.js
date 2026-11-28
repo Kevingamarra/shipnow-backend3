@@ -1,8 +1,7 @@
-import {
-  DELIVERY_STATUS,
+import { normalizeStoredDeliveryId } from "./deliveryIdentity.js";
+import { DELIVERY_STATUS,
   DELIVERY_TRANSITIONS,
-  DELIVERY_TERMINAL_STATES
-} from "../constants/index.js";
+  DELIVERY_TERMINAL_STATES, ROLES } from "../constants/index.js";
 
 import { createHttpError } from "./httpError.js";
 
@@ -114,7 +113,11 @@ export function validateTrackingHistory(
   let previous = null;
 
   for (const event of history) {
-    if (!event || typeof event !== "object") {
+    if (
+      !event ||
+      typeof event !== "object" ||
+      Array.isArray(event)
+    ) {
       throw invalid("El movimiento de tracking no es válido");
     }
 
@@ -122,12 +125,18 @@ export function validateTrackingHistory(
       throw invalid("La fecha del movimiento es obligatoria");
     }
 
+    const changedBy = event.changedBy == null
+      ? null
+      : normalizeStoredDeliveryId(event.changedBy);
+
+    if (event.changedBy != null && !changedBy) {
+      throw invalid("El responsable del movimiento no es valido");
+    }
+
     const normalized = createTrackingEvent({
       previousStatus: event.previousStatus,
       status: event.status,
-      changedBy: event.changedBy == null
-        ? null
-        : String(event.changedBy),
+      changedBy,
       occurredAt: event.occurredAt,
       notes: event.notes,
       location: event.location
@@ -171,6 +180,213 @@ export function assertTrackingCapacity(history) {
 
   if (history.length >= MAX_TRACKING_EVENTS) {
     throw conflict("El historial alcanzó el límite permitido");
+  }
+
+  return true;
+}
+
+export function minimumTrackingSteps(currentStatus) {
+  const initial = validateDeliveryStatus(currentStatus);
+
+  const queue = [[initial, 0]];
+  const visited = new Set();
+
+  while (queue.length > 0) {
+    const [status, steps] = queue.shift();
+
+    if (DELIVERY_TERMINAL_STATES.includes(status)) {
+      return steps;
+    }
+
+    if (visited.has(status)) {
+      continue;
+    }
+
+    visited.add(status);
+
+    for (const next of DELIVERY_TRANSITIONS[status]) {
+      queue.push([next, steps + 1]);
+    }
+  }
+
+  throw conflict(
+    "El estado no tiene una ruta de finalizacion"
+  );
+}
+
+export function assertTrackingTransitionCapacity(
+  history,
+  nextStatus
+) {
+  assertTrackingCapacity(history);
+
+  if (history.length === 0) {
+    throw invalid(
+      "El historial debe tener un movimiento inicial"
+    );
+  }
+
+  const last = history[history.length - 1];
+
+  if (!last || typeof last !== "object") {
+    throw invalid(
+      "El ultimo movimiento de tracking no es valido"
+    );
+  }
+
+  const { status } = validateDeliveryTransition(
+    last.status,
+    nextStatus
+  );
+
+  const remaining = minimumTrackingSteps(status);
+
+  const required = history.length + 1 + remaining;
+
+  if (required > MAX_TRACKING_EVENTS) {
+    throw conflict(
+      "El historial no tiene capacidad suficiente para finalizar el envio"
+    );
+  }
+
+  return true;
+}
+
+const TRACKING_UPDATE_FIELDS = Object.freeze([
+  "status",
+  "notes",
+  "location"
+]);
+
+const DRIVER_TRACKING_TRANSITIONS = Object.freeze({
+  [DELIVERY_STATUS.PREPARING]: Object.freeze([
+    DELIVERY_STATUS.IN_TRANSIT
+  ]),
+  [DELIVERY_STATUS.IN_TRANSIT]: Object.freeze([
+    DELIVERY_STATUS.OUT_FOR_DELIVERY
+  ]),
+  [DELIVERY_STATUS.OUT_FOR_DELIVERY]: Object.freeze([
+    DELIVERY_STATUS.DELIVERED,
+    DELIVERY_STATUS.FAILED
+  ]),
+  [DELIVERY_STATUS.FAILED]: Object.freeze([
+    DELIVERY_STATUS.IN_TRANSIT
+  ])
+});
+
+export function validateTrackingUpdate(data) {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data) ||
+    ![Object.prototype, null].includes(
+      Object.getPrototypeOf(data)
+    )
+  ) {
+    throw invalid(
+      "Los datos del movimiento no son validos"
+    );
+  }
+
+  const fields = Reflect.ownKeys(data);
+
+  if (
+    fields.some(field =>
+      !TRACKING_UPDATE_FIELDS.includes(field) ||
+      data[field] === undefined
+    )
+  ) {
+    throw invalid(
+      "Campos de tracking no permitidos"
+    );
+  }
+
+  if (!Object.hasOwn(data, "status")) {
+    throw invalid(
+      "El estado del envio es obligatorio"
+    );
+  }
+
+  const status = validateDeliveryStatus(data.status);
+
+  const details = validateTrackingDetails({
+    notes: data.notes,
+    location: data.location
+  });
+
+  return {
+    status,
+    notes: details.notes,
+    location: details.location
+  };
+}
+
+export function assertTrackingActorAllowed(
+  actor,
+  delivery,
+  nextStatus
+) {
+  if (!actor) {
+    throw createHttpError(
+      401,
+      "No autenticado",
+      "UNAUTHORIZED"
+    );
+  }
+
+  if (![ROLES.ADMIN, ROLES.DRIVER].includes(actor.role)) {
+    throw createHttpError(
+      403,
+      "No tenes permisos para modificar el tracking",
+      "FORBIDDEN"
+    );
+  }
+
+  let actorId;
+
+  try {
+    actorId = validateDeliveryId(actor.id, "usuario");
+  } catch {
+    throw createHttpError(
+      401,
+      "Identidad no valida",
+      "UNAUTHORIZED"
+    );
+  }
+
+  const notFound = () => createHttpError(
+    404,
+    "Envio no encontrado",
+    "RESOURCE_NOT_FOUND"
+  );
+
+  if (!delivery) {
+    throw notFound();
+  }
+
+  if (
+    actor.role === ROLES.DRIVER &&
+    normalizeStoredDeliveryId(delivery.driver) !== actorId
+  ) {
+    throw notFound();
+  }
+
+  validateDeliveryTransition(
+    delivery.status,
+    nextStatus
+  );
+
+  if (
+    actor.role === ROLES.DRIVER &&
+    !(
+      DRIVER_TRACKING_TRANSITIONS[delivery.status] || []
+    ).includes(nextStatus)
+  ) {
+    throw createHttpError(
+      403,
+      "No tenes permisos para realizar esta transicion",
+      "FORBIDDEN"
+    );
   }
 
   return true;

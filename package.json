@@ -13,7 +13,7 @@
     "test:config": "node --test tests/config.test.js",
     "test:security": "node --test tests/security-policy.test.js",
     "test:architecture": "node --test tests/architecture.test.js",
-    "test:delivery": "node --test --test-concurrency=1 tests/delivery-domain.test.js tests/delivery-persistence.test.js tests/delivery-migration.test.js"
+    "test:delivery": "NODE_ENV=test node --test --test-concurrency=1 tests/delivery-domain.test.js tests/delivery-persistence.test.js tests/delivery-migration.test.js tests/delivery-repository.test.js tests/tracking-response.test.js tests/tracking-repository.test.js tests/delivery-removal.test.js tests/delivery-removal-repository.test.js tests/delivery-authorization.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

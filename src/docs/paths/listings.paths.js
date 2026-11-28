@@ -1,6 +1,7 @@
 import {
   ROLES,
   ORDER_STATUS,
+  DELIVERY_STATUS,
   ORDER_PRIORITY,
   EVENT_STATUS
 } from "../../constants/index.js";
@@ -281,7 +282,7 @@ export const listingOperations = {
       "Acceso exclusivo ADMIN. Ordenado por fecha de creacion descendente.",
     admin: true,
     filters: [
-      query("status", "Estado de la entrega.", enumeration(ORDER_STATUS)),
+      query("status", "Estado de la entrega.", enumeration(DELIVERY_STATUS)),
       query("driver", "ID del repartidor.", objectId),
       query("order", "ID del pedido.", objectId)
     ],

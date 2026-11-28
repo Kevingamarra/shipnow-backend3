@@ -5,6 +5,7 @@ import spec from "../src/config/swagger.config.js";
 import {
   ROLES,
   ORDER_STATUS,
+  DELIVERY_STATUS,
   ORDER_PRIORITY,
   EVENT_STATUS
 } from "../src/constants/index.js";
@@ -88,7 +89,7 @@ test("Swagger utiliza las enumeraciones reales", () => {
     ["users", "role", ROLES],
     ["orders", "status", ORDER_STATUS],
     ["orders", "priority", ORDER_PRIORITY],
-    ["deliveries", "status", ORDER_STATUS],
+    ["deliveries", "status", DELIVERY_STATUS],
     ["events", "status", EVENT_STATUS]
   ]) {
     const operation = spec.paths[

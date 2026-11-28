@@ -19,6 +19,12 @@ class OrdersRepository {
     return Order.findById(id);
   }
 
+  async getOwnershipById(id) {
+    return Order.findById(id)
+      .select("_id user")
+      .lean();
+  }
+
   async create(data) {
     return Order.create(data);
   }
