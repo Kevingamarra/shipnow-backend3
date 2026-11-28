@@ -1,0 +1,75 @@
+name: ShipNow CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shipnow-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testing:
+    name: Testing and security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Environment information
+        run: |
+          node --version
+          npm --version
+
+      - name: Install all dependencies
+        run: npm ci --include=dev --ignore-scripts=false
+
+      - name: Verify installed dependencies
+        run: npm ls --depth=0
+
+      - name: Validate JavaScript syntax
+        run: |
+          find src tests scripts -type f -name '*.js' -print0 |
+            xargs -0 -n 1 node --check
+
+      - name: Configuration tests
+        run: npm run test:config
+
+      - name: Functional tests
+        run: npm run test:functional
+
+      - name: Swagger tests
+        run: npm run test:swagger
+
+      - name: Security policy tests
+        run: npm run test:security
+
+      - name: Full dependency audit
+        run: npm audit --audit-level=low
+
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=low
+
+      - name: Verify repository integrity
+        run: |
+          git diff --exit-code
+          git diff --check
+          test -z "$(git status --porcelain)"

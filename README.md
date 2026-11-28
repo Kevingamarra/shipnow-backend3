@@ -26,8 +26,11 @@ La entrega del Modulo 8 incorpora mejoras de rendimiento, escalabilidad, configu
 - [Politica de endpoints internos](#14-politica-de-endpoints-internos)
 - [Documentacion Swagger](#15-documentacion-swagger)
 - [Testing automatizado](#16-testing-automatizado)
+  - [Integracion continua](#integracion-continua-con-github-actions)
 - [Docker](#17-docker)
+  - [Docker Compose](#ejecucion-con-docker-compose)
 - [Resultados de validacion](#18-resultados-de-validacion-del-modulo-8)
+  - [Validacion posterior a la devolucion](#validacion-posterior-a-la-devolucion)
 - [Consideraciones para un despliegue real](#19-consideraciones-para-un-despliegue-real)
 - [Repositorio](#20-repositorio)
 
@@ -47,6 +50,8 @@ La entrega del Modulo 8 incorpora mejoras de rendimiento, escalabilidad, configu
 - Node.js Test Runner.
 - MongoDB Memory Server.
 - Docker.
+- Docker Compose.
+- GitHub Actions.
 
 ## 2. Arquitectura
 
@@ -86,6 +91,8 @@ tests/
 .dockerignore
 .gitignore
 Dockerfile
+compose.yaml
+.github/workflows/ci.yml
 package.json
 package-lock.json
 README.md
@@ -112,6 +119,7 @@ README.md
 - MongoDB local o MongoDB Atlas para ejecutar la API.
 - MongoDB configurado como replica set para operaciones transaccionales.
 - Docker para ejecutar la version contenerizada.
+- Docker Compose v2 o posterior con soporte para up --wait.
 - Conexion a Internet para instalar dependencias y descargar inicialmente el binario de MongoDB utilizado por las pruebas.
 
 Las pruebas automatizadas no requieren una cuenta de MongoDB Atlas ni una base de datos externa.
@@ -121,7 +129,7 @@ Las pruebas automatizadas no requieren una cuenta de MongoDB Atlas ni una base d
 ```bash
 git clone https://github.com/Kevingamarra/shipnow-backend3.git
 cd shipnow-backend3
-npm ci
+npm ci --include=dev --ignore-scripts=false
 ```
 
 Crear la configuracion local:
@@ -721,11 +729,16 @@ La especificacion cubre las operaciones principales, pero no representa todavia 
 
 ## 16. Testing automatizado
 
-Instalar las dependencias:
+Instalar todas las dependencias, incluyendo las de desarrollo:
 
 ```bash
-npm ci
+npm ci --include=dev --ignore-scripts=false
+npm ls --depth=0
 ```
+
+Las dependencias de desarrollo son necesarias para ejecutar las pruebas.
+No utilizar npm ci --omit=dev para validar el proyecto.
+La instalacion exclusiva de dependencias de produccion se reserva para la imagen Docker.
 
 Ejecutar todas las pruebas:
 
@@ -784,6 +797,45 @@ npm audit --omit=dev
 Durante la validacion final no se detectaron vulnerabilidades npm en las dependencias auditadas.
 
 Este resultado corresponde al momento de la auditoria y puede cambiar con nuevas publicaciones de seguridad.
+
+### Integracion continua con GitHub Actions
+
+El workflow .github/workflows/ci.yml define el proceso ShipNow CI.
+
+Se ejecuta ante pushes a main, pull requests dirigidos a main
+y ejecuciones manuales mediante workflow_dispatch.
+
+El entorno utiliza Ubuntu 24.04 y Node.js 22, con cache de npm
+y un tiempo maximo de ejecucion de 20 minutos.
+
+El pipeline realiza las siguientes operaciones:
+
+1. Descarga del repositorio sin persistir credenciales.
+2. Configuracion de Node.js y npm.
+3. Instalacion reproducible de dependencias y devDependencies.
+4. Verificacion de dependencias instaladas.
+5. Validacion de sintaxis JavaScript.
+6. Ejecucion de las pruebas de configuracion.
+7. Ejecucion de las pruebas funcionales.
+8. Ejecucion de las pruebas Swagger.
+9. Ejecucion de las pruebas de seguridad.
+10. Auditoria completa y de produccion de dependencias.
+11. Verificacion de integridad del repositorio.
+
+El workflow utiliza permisos de lectura y cancela ejecuciones
+anteriores del mismo workflow y referencia cuando corresponde.
+
+No requiere credenciales de MongoDB Atlas ni de SMTP.
+El runner funcional utiliza una base de datos temporal y
+genera su propio secreto JWT.
+
+La instalacion, las pruebas y las auditorias fueron verificadas
+localmente. La ejecucion remota debe comprobarse en GitHub Actions
+despues de publicar el workflow.
+
+Historial de ejecuciones:
+
+https://github.com/Kevingamarra/shipnow-backend3/actions
 
 ## 17. Docker
 
@@ -1086,6 +1138,128 @@ El archivo .dockerignore evita incorporar:
 
 La imagen contiene el codigo de la aplicacion y las dependencias necesarias para ejecutarla.
 
+### Ejecucion con Docker Compose
+
+El archivo compose.yaml automatiza la construccion y ejecucion
+de un entorno local de evaluacion en modo production.
+
+No requiere una cuenta de MongoDB Atlas ni un servidor SMTP.
+
+| Servicio | Responsabilidad |
+| --- | --- |
+| mongo | MongoDB 8.0 con replica set rs0 |
+| mongo-init | Inicializacion del replica set y espera del estado PRIMARY |
+| api | Aplicacion ShipNow construida desde Dockerfile |
+
+MongoDB dispone de un Health Check propio. El servicio mongo-init
+espera la disponibilidad de MongoDB e inicializa el replica set
+solo cuando es necesario.
+
+La API inicia cuando MongoDB esta healthy y mongo-init finaliza
+correctamente. El Health Check de la API se hereda del Dockerfile.
+
+#### Configuracion y arranque
+
+Desde la raiz del repositorio, en una terminal Bash o Zsh:
+
+```bash
+export COMPOSE_PROJECT_NAME=shipnow-compose
+export JWT_SECRET="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(48).toString("hex"))')"
+export SHIPNOW_HOST_PORT=14000
+export SWAGGER_ENABLED=false
+
+docker compose --env-file /dev/null config --quiet
+docker compose --env-file /dev/null up -d --build --wait --wait-timeout 240
+docker compose --env-file /dev/null ps -a
+```
+
+El secreto generado es temporal y no debe versionarse ni imprimirse.
+Conservar las variables en la misma sesion de terminal para ejecutar
+los siguientes comandos. Si se necesita mantener sesiones JWT entre
+distintas ejecuciones, conservar el secreto mediante un mecanismo privado.
+
+El uso de --env-file /dev/null evita cargar accidentalmente
+la configuracion privada del entorno de desarrollo.
+
+| Variable | Comportamiento |
+| --- | --- |
+| JWT_SECRET | Obligatoria; minimo 32 bytes en produccion |
+| SHIPNOW_HOST_PORT | Puerto local; 14000 por defecto |
+| SWAGGER_ENABLED | false por defecto |
+| COMPOSE_PROJECT_NAME | Identificador del proyecto Compose |
+
+La API utiliza internamente el puerto 4000 y la base shipnow_compose.
+El correo permanece deshabilitado y los logs utilizan nivel info.
+
+#### Verificacion de servicios
+
+```bash
+curl -i http://127.0.0.1:14000/api/health
+curl -i 'http://127.0.0.1:14000/api/products?page=1&limit=10'
+curl -i 'http://127.0.0.1:14000/api/orders?page=1&limit=10'
+curl -i http://127.0.0.1:14000/api/mocks/users
+curl -i http://127.0.0.1:14000/api/logger/test
+curl -i http://127.0.0.1:14000/api/docs/
+```
+
+Health Check, productos y pedidos deben responder HTTP 200.
+Mocks, logger interno y Swagger deshabilitado deben responder HTTP 404.
+
+Consultar logs:
+
+```bash
+docker compose --env-file /dev/null logs --tail=100 api
+docker compose --env-file /dev/null logs --tail=100 mongo-init
+```
+
+#### Volumenes persistentes
+
+| Volumen Compose | Directorio |
+| --- | --- |
+| mongo_data | /data/db |
+| uploads_data | /app/uploads |
+| logs_data | /app/logs |
+
+Docker Compose asigna a los volumenes el prefijo del proyecto.
+Los datos permanecen fuera de la capa escribible del contenedor.
+
+Para eliminar y recrear los contenedores conservando los datos:
+
+```bash
+docker compose --env-file /dev/null down
+docker compose --env-file /dev/null up -d --no-build --wait --wait-timeout 240
+```
+
+No utilizar --volumes cuando se necesite conservar los datos.
+
+Para eliminar definitivamente un entorno exclusivamente de prueba:
+
+```bash
+docker compose --env-file /dev/null down --volumes --remove-orphans
+```
+
+Advertencia: este ultimo comando elimina los volumenes del proyecto
+y sus datos. Verificar el nombre del proyecto antes de ejecutarlo.
+
+#### Seguridad y alcance de Compose
+
+- API ejecutada como usuario no root.
+- Codigo fuente protegido contra escritura.
+- Puerto de la API publicado exclusivamente en localhost.
+- MongoDB sin puertos publicados al host.
+- Red de base de datos interna.
+- Swagger deshabilitado por defecto.
+- Mocks y logger de prueba deshabilitados en produccion.
+- Secreto JWT proporcionado mediante variables externas.
+
+Esta configuracion corresponde a evaluacion local.
+MongoDB no utiliza autenticacion propia en este Compose.
+Un replica set de un solo nodo permite transacciones, pero no
+proporciona alta disponibilidad ni redundancia.
+
+No utilizar esta configuracion como despliegue publico sin aplicar
+las medidas adicionales indicadas en la seccion 19.
+
 ## 18. Resultados de validacion del Modulo 8
 
 Fecha de validacion: 25 de noviembre de 2026.
@@ -1177,6 +1351,73 @@ Estos resultados corresponden al entorno evaluado y no
 constituyen una certificacion integral de seguridad,
 cobertura total de codigo ni una prueba de carga concurrente.
 
+### Validacion posterior a la devolucion
+
+Fecha: 28 de noviembre de 2026.
+
+Se realizo una nueva validacion para comprobar la instalacion
+de dependencias de desarrollo, la ejecucion reproducible del
+testing y la infraestructura contenerizada.
+
+Entorno: macOS ARM64, Node.js 22.19.0, npm 10.9.3,
+Docker Engine 29.9.3 y Docker Compose 5.7.1.
+
+| Validacion | Resultado |
+| --- | --- |
+| Instalacion limpia con devDependencies | Aprobada |
+| Pruebas de configuracion | 58/58 |
+| Pruebas funcionales | 261/261 |
+| Pruebas Swagger | 25/25 |
+| Pruebas de seguridad | 24/24 |
+| Total de pruebas automatizadas | 368/368 |
+| Vulnerabilidades npm reportadas | 0 |
+| Configuracion local del workflow CI | 16/16 |
+| Configuracion local de Docker Compose | 17/17 |
+| Construccion y arranque de Compose | Aprobados |
+| Validacion HTTP y seguridad | 40/40 |
+| Preparacion de evidencias de persistencia | 22/22 |
+| Recreacion y recuperacion de contenedores | 39/39 |
+| Auditoria final y limpieza | 32/32 |
+| Total de comprobaciones numeradas de infraestructura | 133/133 |
+
+Las comprobaciones de infraestructura incluyen verificaciones
+de servicios, datos, seguridad, integridad y limpieza.
+No representan pruebas automatizadas adicionales ni cobertura de codigo.
+
+#### Persistencia tras recreacion
+
+Se eliminaron y recrearon los tres contenedores de Compose
+sin eliminar sus volumenes nombrados.
+
+Se verificaron identificadores nuevos para los tres contenedores,
+la recuperacion del replica set PRIMARY y el Health Check de
+produccion con la base de datos conectada.
+
+El producto sintetico creado mediante la API con HTTP 201
+conservo su identificador, precio, categoria y aromas.
+
+Dos archivos sinteticos escritos directamente en los volumenes
+conservaron sus hashes SHA-256 originales.
+Esta comprobacion valida almacenamiento persistente y no constituye
+una nueva prueba de carga HTTP mediante Multer.
+
+Tambien se recuperaron el registro HTTP 404 original y el
+manifiesto de evidencias, sin modificaciones.
+
+Los tres volumenes conservaron su identidad y fecha de creacion.
+La API recupero el estado healthy durante el arranque en 12.4 segundos
+en el entorno evaluado.
+
+La auditoria final ejecuto nuevamente npm test y ambas auditorias npm.
+Los contenedores, redes y volumenes nombrados de validacion fueron
+eliminados, conservando la imagen shipnow:compose.
+
+No se modificaron los archivos originales de la aplicacion
+ni se utilizaron credenciales privadas o bases de datos reales.
+
+La ejecucion remota de GitHub Actions se verificara despues
+de publicar las mejoras en el repositorio.
+
 ## 19. Consideraciones para un despliegue real
 
 El proyecto incorpora una base de preparacion para despliegue, pero no constituye una certificacion integral de seguridad.
@@ -1196,6 +1437,9 @@ Antes de publicar el servicio en Internet se recomienda:
 - Auditar vulnerabilidades del sistema operativo de la imagen.
 - Validar otras arquitecturas si el despliegue lo requiere.
 - Verificar el servicio SMTP real cuando se habilite.
+- Configurar autenticacion de MongoDB antes de utilizar Compose en produccion real.
+- Evaluar redundancia, alta disponibilidad y recuperacion ante desastres.
+- Fijar versiones o digests de imagenes para despliegues reproducibles.
 
 Los resultados de rendimiento corresponden a escenarios controlados de testing.
 

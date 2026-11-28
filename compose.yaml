@@ -1,0 +1,111 @@
+services:
+  mongo:
+    image: mongo:8.0
+    command:
+      - mongod
+      - --replSet
+      - rs0
+      - --bind_ip_all
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - database
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - mongodb://127.0.0.1:27017/admin?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000
+        - --quiet
+        - --eval
+        - "quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  mongo-init:
+    image: mongo:8.0
+    restart: "no"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - database
+    entrypoint:
+      - /bin/bash
+      - -ec
+    command:
+      - |
+        URI='mongodb://mongo:27017/admin?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000'
+
+        mongosh "$$URI" --quiet --eval '
+          try {
+            rs.status();
+          } catch (error) {
+            if (error.code === 94) {
+              rs.initiate({
+                _id: "rs0",
+                members: [{_id: 0, host: "mongo:27017"}]
+              });
+            } else {
+              throw error;
+            }
+          }
+        '
+
+        for attempt in $$(seq 1 60); do
+          if mongosh "$$URI" --quiet --eval \
+            'quit(db.hello().isWritablePrimary ? 0 : 1)'; then
+            echo "MongoDB Replica Set PRIMARY disponible"
+            exit 0
+          fi
+          sleep 2
+        done
+
+        echo "ERROR: MongoDB no alcanzo estado PRIMARY"
+        exit 1
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: shipnow:compose
+    init: true
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      MONGODB_URI: mongodb://mongo:27017/shipnow_compose?replicaSet=rs0
+      JWT_SECRET: "${JWT_SECRET:?Debe definir JWT_SECRET}"
+      JWT_EXPIRES_IN: "1h"
+      MAIL_ENABLED: "false"
+      LOG_LEVEL: info
+      LOGS_DIR: /app/logs
+      UPLOADS_DIR: /app/uploads
+      SWAGGER_ENABLED: "${SWAGGER_ENABLED:-false}"
+    ports:
+      - "127.0.0.1:${SHIPNOW_HOST_PORT:-14000}:4000"
+    volumes:
+      - uploads_data:/app/uploads
+      - logs_data:/app/logs
+    networks:
+      - frontend
+      - database
+
+networks:
+  frontend:
+    driver: bridge
+  database:
+    driver: bridge
+    internal: true
+
+volumes:
+  mongo_data:
+  uploads_data:
+  logs_data:
