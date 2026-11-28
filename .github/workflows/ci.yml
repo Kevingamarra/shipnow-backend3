@@ -53,6 +53,9 @@ jobs:
       - name: Architecture tests
         run: npm run test:architecture
 
+      - name: Delivery domain tests
+        run: npm run test:delivery
+
       - name: Configuration tests
         run: npm run test:config
 

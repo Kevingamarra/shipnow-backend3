@@ -7,12 +7,13 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "npm run test:config && npm run test:functional && npm run test:swagger && npm run test:security && npm run test:architecture",
+    "test": "npm run test:config && npm run test:functional && npm run test:swagger && npm run test:security && npm run test:architecture && npm run test:delivery",
     "test:swagger": "node --test tests/swagger.test.js tests/swagger-health.test.js tests/swagger-listings.test.js",
     "test:functional": "node scripts/runFunctionalTests.js",
     "test:config": "node --test tests/config.test.js",
     "test:security": "node --test tests/security-policy.test.js",
-    "test:architecture": "node --test tests/architecture.test.js"
+    "test:architecture": "node --test tests/architecture.test.js",
+    "test:delivery": "node --test --test-concurrency=1 tests/delivery-domain.test.js tests/delivery-persistence.test.js tests/delivery-migration.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
