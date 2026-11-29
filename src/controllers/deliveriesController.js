@@ -164,3 +164,39 @@ export const deleteDelivery = async (
     return next(error);
   }
 };
+
+export const authorizeDeliveryProof = async (
+  req, res, next
+) => {
+  try {
+    await deliveriesService.assertProofAccess(
+      req.params.id,
+      req.user
+    );
+
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const addDeliveryProof = async (
+  req, res, next
+) => {
+  try {
+    const payload = await deliveriesService.addProof(
+      req.params.id,
+      req.file,
+      req.user,
+      req.body
+    );
+
+    return res.status(201).json({
+      status: "success",
+      message: "Comprobante cargado correctamente",
+      payload
+    });
+  } catch (error) {
+    return next(error);
+  }
+};

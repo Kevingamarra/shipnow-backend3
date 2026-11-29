@@ -50,7 +50,12 @@ const createUploader = (folder) =>
     storage: createStorage(folder),
     limits: {
       fileSize: MAX_FILE_SIZE,
-      files: 1
+      files: 1,
+      fields: 2,
+      parts: 4,
+      fieldSize: 1024,
+      fieldNameSize: 100,
+      headerPairs: 100
     },
     fileFilter
   }).single("file");
@@ -58,3 +63,5 @@ const createUploader = (folder) =>
 export const uploadUserDocument = createUploader("users");
 
 export const uploadOrderProof = createUploader("orders");
+
+export const uploadDeliveryProof = createUploader("deliveries");

@@ -1,3 +1,13 @@
+import proofLogger from "../utils/logger.js";
+import { validateFileSignature } from "./fileSignature.service.js";
+import {
+  validateRequiredFile,
+  createFileMetadata,
+  deleteUploadedFile
+} from "./files.service.js";
+import {
+  assertDeliveryProofAllowed
+} from "../utils/deliveryProofValidation.js";
 import { normalizeStoredDeliveryId } from "../utils/deliveryIdentity.js";
 import {
   validateDeliveryCancellation,
@@ -646,6 +656,93 @@ class DeliveriesService {
       [ROLES.ADMIN],
       "No tenes permisos para cancelar o eliminar envios"
     );
+  }
+
+  async assertProofAccess(id, authenticatedUser) {
+    const actor = await this.assertActorAccess(
+      authenticatedUser,
+      [ROLES.ADMIN, ROLES.DRIVER],
+      "No tenes permisos para cargar comprobantes"
+    );
+
+    const deliveryId = validateDeliveryId(id, "envio");
+
+    const delivery =
+      await deliveriesRepository.getById(deliveryId);
+
+    assertDeliveryProofAllowed(delivery, actor);
+
+    return { actor, deliveryId, delivery };
+  }
+
+  async addProof(id, file, authenticatedUser, fields = {}) {
+    try {
+      const { actor, deliveryId, delivery } =
+        await this.assertProofAccess(id, authenticatedUser);
+
+      validateRequiredFile(file);
+
+      if (Object.keys(fields).length !== 0) {
+        throw createHttpError(
+          400,
+          "Solo se permite el campo file",
+          "INVALID_FILE_FIELD"
+        );
+      }
+
+      const expectedVersion =
+        validateDeliveryVersion(delivery.__v);
+
+      await validateFileSignature(file);
+
+      const metadata = createFileMetadata(
+        file,
+        "DELIVERY_PROOF"
+      );
+
+      await this.assertActorAccess(
+        authenticatedUser,
+        [ROLES.ADMIN, ROLES.DRIVER],
+        "No tenes permisos para cargar comprobantes"
+      );
+
+      const updated = await deliveriesRepository.addProof(
+        deliveryId,
+        {
+          expectedVersion,
+          expectedStatus: delivery.status,
+          ...(actor.role === ROLES.DRIVER
+            ? { expectedDriver: actor.id }
+            : {})
+        },
+        metadata
+      );
+
+      if (!updated) {
+        throw createHttpError(
+          409,
+          "El envio fue modificado durante la carga",
+          "RESOURCE_CONFLICT"
+        );
+      }
+
+      return {
+        _id: updated._id,
+        status: updated.status,
+        proof: metadata,
+        totalProofs: updated.proofs.length
+      };
+    } catch (error) {
+      try {
+        await deleteUploadedFile(file);
+      } catch {
+        proofLogger.error(
+          "No se pudo limpiar un comprobante de entrega"
+        );
+      }
+
+      throw error;
+    }
   }
 
   async cancelDelivery(id, data, authenticatedUser) {

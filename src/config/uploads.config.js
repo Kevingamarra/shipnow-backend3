@@ -9,7 +9,7 @@ export const UPLOADS_ROOT = path.resolve(
 );
 
 export const ensureUploadDirectory = async (folder) => {
-  if (!["users", "orders"].includes(folder)) {
+  if (!["users", "orders", "deliveries"].includes(folder)) {
     throw new Error("Directorio de uploads no permitido");
   }
 
@@ -37,6 +37,7 @@ export const ensureUploadDirectory = async (folder) => {
 export const initializeUploads = async () => {
   await Promise.all([
     ensureUploadDirectory("users"),
-    ensureUploadDirectory("orders")
+    ensureUploadDirectory("orders"),
+    ensureUploadDirectory("deliveries")
   ]);
 };

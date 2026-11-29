@@ -21,7 +21,10 @@ const logFormat = winston.format.combine(
       ? ` ${JSON.stringify(meta)}`
       : "";
 
-    return `${timestamp} [${level}] ${stack || message}${details}`;
+    const safeMessage = String(message)
+      .replace(/[\r\n\u001b]/g, " ");
+
+    return `${timestamp} [${level}] ${safeMessage}${details}`;
   })
 );
 
@@ -33,13 +36,17 @@ const logger = winston.createLogger({
   level: logLevel,
   format: logFormat,
   transports: [
-    new winston.transports.Console({
-      level: logLevel,
-      format: logFormat
-    }),
+    ...(env.NODE_ENV === "development"
+      ? [new winston.transports.Console({
+          level: logLevel,
+          format: logFormat
+        })]
+      : []),
     new DailyRotateFile({
       dirname: logsDirectory,
       filename: "combined-%DATE%.log",
+      createSymlink: true,
+      symlinkName: "combined.log",
       datePattern: "YYYY-MM-DD",
       maxSize: "20m",
       maxFiles: "14d",
@@ -48,6 +55,8 @@ const logger = winston.createLogger({
     new DailyRotateFile({
       dirname: logsDirectory,
       filename: "error-%DATE%.log",
+      createSymlink: true,
+      symlinkName: "error.log",
       datePattern: "YYYY-MM-DD",
       maxSize: "20m",
       maxFiles: "14d",

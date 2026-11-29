@@ -1,3 +1,8 @@
+import { uploadDeliveryProof } from "../config/multer.config.js";
+import {
+  authorizeDeliveryProof,
+  addDeliveryProof
+} from "../controllers/deliveriesController.js";
 import { Router } from "express";
 import {
   getDeliveries,
@@ -78,6 +83,15 @@ router.delete(
   auth,
   authorize(ROLES.ADMIN),
   deleteDelivery
+);
+
+router.post(
+  "/:id/proof",
+  auth,
+  authorize(ROLES.ADMIN, ROLES.DRIVER),
+  authorizeDeliveryProof,
+  uploadDeliveryProof,
+  addDeliveryProof
 );
 
 export default router;

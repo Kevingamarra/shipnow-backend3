@@ -1,4 +1,8 @@
 import {
+  DELIVERY_PROOF_STATES,
+  MAX_DELIVERY_PROOFS
+} from "../utils/deliveryProofValidation.js";
+import {
   assertDeliveryDeletionAllowed
 } from "../utils/deliveryRemovalValidation.js";
 
@@ -291,6 +295,49 @@ class DeliveriesRepository {
         status: DELIVERY_STATUS.CANCELLED
       }
     );
+  }
+
+  async addProof(id, conditions, metadata) {
+    const deliveryId = validateRemovalId(id, "envio");
+
+    const expectedVersion = validateRemovalVersion(
+      conditions.expectedVersion
+    );
+
+    if (!DELIVERY_PROOF_STATES.includes(
+      conditions.expectedStatus
+    )) {
+      return null;
+    }
+
+    const filters = {
+      _id: deliveryId,
+      __v: expectedVersion,
+      status: conditions.expectedStatus,
+      proofs: { $type: "array" },
+      ["proofs." + (MAX_DELIVERY_PROOFS - 1)]: {
+        $exists: false
+      }
+    };
+
+    if (conditions.expectedDriver !== undefined) {
+      filters.driver = validateRemovalId(
+        conditions.expectedDriver,
+        "driver"
+      );
+    }
+
+    return Delivery.findOneAndUpdate(
+      filters,
+      {
+        $push: { proofs: metadata },
+        $inc: { __v: 1 }
+      },
+      {
+        returnDocument: "after",
+        runValidators: true
+      }
+    ).lean();
   }
 
   async deletePending(id, expectedVersion) {
