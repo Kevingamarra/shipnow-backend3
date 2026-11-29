@@ -2,6 +2,13 @@ import { generateToken } from "../utils/jwt.js";
 import currentUserDTO from "../dto/currentUser.dto.js";
 import env from "../config/env.config.js";
 
+const sessionCookieOptions = Object.freeze({
+  httpOnly: true,
+  sameSite: "lax",
+  secure: env.NODE_ENV === "production",
+  path: "/"
+});
+
 export const register = (req, res) => {
   res.status(201).json({
     status: "success",
@@ -13,10 +20,8 @@ export const login = (req, res) => {
   const token = generateToken(req.user);
 
   res.cookie("currentUser", token, {
-    httpOnly: true,
-    sameSite: "lax",
-    maxAge: 3600000,
-    secure: env.NODE_ENV === "production"
+    ...sessionCookieOptions,
+    maxAge: env.JWT_COOKIE_MAX_AGE
   });
 
   res.json({
@@ -33,7 +38,7 @@ export const current = (req, res) => {
 };
 
 export const logout = (req, res) => {
-  res.clearCookie("currentUser");
+  res.clearCookie("currentUser", sessionCookieOptions);
 
   res.json({
     status: "success",

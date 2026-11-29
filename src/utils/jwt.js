@@ -10,11 +10,14 @@ export const generateToken = (user) => {
     },
     env.JWT_SECRET,
     {
+      algorithm: "HS256",
       expiresIn: env.JWT_EXPIRES_IN
     }
   );
 };
 
 export const verifyToken = (token) => {
-  return jwt.verify(token, env.JWT_SECRET);
+  return jwt.verify(token, env.JWT_SECRET, {
+    algorithms: ["HS256"]
+  });
 };

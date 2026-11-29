@@ -24,14 +24,28 @@ import { createHttpError } from "./utils/httpError.js";
 import errorHandler from "./middlewares/errorHandler.js";
 import { injectLogger, httpLogger } from "./middlewares/httpLogger.js";
 
+import {
+  corsOptions,
+  securityHeaders,
+  protectRequestOrigin
+} from "./middlewares/security.middleware.js";
+
 const app = express();
 
-app.use(cors());
-app.use(express.json());
-app.use(cookieParser());
+app.disable("x-powered-by");
 
+app.use(securityHeaders);
 app.use(injectLogger);
 app.use(httpLogger);
+app.use(cors(corsOptions));
+app.use(protectRequestOrigin);
+
+app.use(express.json({
+  limit: "100kb",
+  strict: true
+}));
+
+app.use(cookieParser());
 
 initializePassport();
 app.use(passport.initialize());

@@ -74,7 +74,8 @@ const initializePassport = () => {
         jwtFromRequest: ExtractJwt.fromExtractors([
           cookieExtractor
         ]),
-        secretOrKey: env.JWT_SECRET
+        secretOrKey: env.JWT_SECRET,
+        algorithms: ["HS256"]
       },
       async (payload, done) => {
         try {

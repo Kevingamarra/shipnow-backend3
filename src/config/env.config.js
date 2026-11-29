@@ -70,6 +70,63 @@ if (
   fail("JWT_EXPIRES_IN", "usar una duración positiva como 30m, 1h o 7d");
 }
 
+const expirationUnits = {
+  s: 1000,
+  m: 60000,
+  h: 3600000,
+  d: 86400000,
+  w: 604800000
+};
+
+const JWT_COOKIE_MAX_AGE =
+  Number(expiration[1]) * expirationUnits[expiration[2]];
+
+if (
+  !Number.isSafeInteger(JWT_COOKIE_MAX_AGE) ||
+  JWT_COOKIE_MAX_AGE > 30 * 86400000
+) {
+  fail("JWT_EXPIRES_IN", "la duracion maxima es de 30 dias");
+}
+
+const CORS_ORIGINS = Object.freeze(
+  [...new Set(
+    (process.env.CORS_ORIGINS || "")
+      .split(",")
+      .map(value => value.trim())
+      .filter(Boolean)
+      .map(value => {
+        let parsed;
+
+        try {
+          parsed = new URL(value);
+        } catch {
+          fail("CORS_ORIGINS", "origen no valido");
+        }
+
+        if (
+          !["http:", "https:"].includes(parsed.protocol) ||
+          parsed.username ||
+          parsed.password ||
+          parsed.pathname !== "/" ||
+          parsed.search ||
+          parsed.hash ||
+          value !== parsed.origin
+        ) {
+          fail("CORS_ORIGINS", "utilizar origenes HTTP o HTTPS exactos");
+        }
+
+        if (
+          NODE_ENV === "production" &&
+          parsed.protocol !== "https:"
+        ) {
+          fail("CORS_ORIGINS", "produccion requiere HTTPS");
+        }
+
+        return parsed.origin;
+      })
+  )]
+);
+
 const LOG_LEVEL = process.env.LOG_LEVEL?.trim() ||
   (NODE_ENV === "production" ? "info" : "debug");
 
@@ -173,6 +230,8 @@ export default Object.freeze({
 
   JWT_SECRET,
   JWT_EXPIRES_IN,
+  JWT_COOKIE_MAX_AGE,
+  CORS_ORIGINS,
 
   MAIL_ENABLED,
   MAIL_SECURE,

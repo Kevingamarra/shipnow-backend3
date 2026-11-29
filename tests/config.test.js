@@ -342,3 +342,107 @@ for (const variable of [
     });
   });
 }
+
+test("Duracion de cookie sincronizada con JWT", () => {
+  accepted(
+    { JWT_EXPIRES_IN: "30m" },
+    `assert.equal(env.JWT_COOKIE_MAX_AGE, 1800000);`
+  );
+});
+
+test("Duracion JWT maxima de 30 dias", () => {
+  accepted(
+    { JWT_EXPIRES_IN: "30d" },
+    `assert.equal(env.JWT_COOKIE_MAX_AGE, 2592000000);`
+  );
+});
+
+test("Rechaza JWT superior a 30 dias", () => {
+  rejected("JWT_EXPIRES_IN", {
+    JWT_EXPIRES_IN: "31d"
+  });
+});
+
+test("Rechaza desbordamiento de duracion JWT", () => {
+  rejected("JWT_EXPIRES_IN", {
+    JWT_EXPIRES_IN: "9007199254740991w"
+  });
+});
+
+test("CORS cerrado por defecto", () => {
+  accepted(
+    { CORS_ORIGINS: "" },
+    `
+      assert.deepEqual(env.CORS_ORIGINS, []);
+      assert.equal(Object.isFrozen(env.CORS_ORIGINS), true);
+    `
+  );
+});
+
+test("CORS normaliza duplicados", () => {
+  accepted(
+    {
+      CORS_ORIGINS:
+        "https://app.example.com, https://app.example.com"
+    },
+    `
+      assert.deepEqual(
+        env.CORS_ORIGINS,
+        ["https://app.example.com"]
+      );
+    `
+  );
+});
+
+test("CORS admite localhost en desarrollo", () => {
+  accepted(
+    {
+      CORS_ORIGINS: "http://localhost:5173"
+    },
+    `
+      assert.deepEqual(
+        env.CORS_ORIGINS,
+        ["http://localhost:5173"]
+      );
+    `
+  );
+});
+
+for (const origin of [
+  "*",
+  "null",
+  "ftp://example.com",
+  "https://example.com/path",
+  "https://example.com?token=1",
+  "https://user:pass@example.com",
+  "https://example.com#fragment",
+  "https://example.com/"
+]) {
+  test("CORS rechaza origen invalido: " + origin, () => {
+    rejected("CORS_ORIGINS", {
+      CORS_ORIGINS: origin
+    });
+  });
+}
+
+test("CORS de produccion requiere HTTPS", () => {
+  rejected("CORS_ORIGINS", {
+    NODE_ENV: "production",
+    CORS_ORIGINS: "http://example.com"
+  });
+});
+
+test("CORS de produccion admite HTTPS", () => {
+  accepted(
+    {
+      NODE_ENV: "production",
+      CORS_ORIGINS: "https://app.example.com"
+    },
+    `
+      assert.deepEqual(
+        env.CORS_ORIGINS,
+        ["https://app.example.com"]
+      );
+    `
+  );
+});
