@@ -1,3 +1,4 @@
+import { applyDeliveryDocumentation } from "../docs/paths/deliveries.paths.js";
 import { applyListings } from "../docs/paths/listings.paths.js";
 import { fileURLToPath as resolveSwaggerPath } from "node:url";
 import uploadPaths from "../docs/paths/uploads.paths.js";
@@ -73,3 +74,71 @@ export default swaggerSpec;
 
 applySchemaEnums(swaggerSpec);
 applyListings(swaggerSpec);
+applyDeliveryDocumentation(swaggerSpec);
+
+
+// Contratos actualizados de mocks y seed.
+const seedOperation =
+  swaggerSpec.paths["/api/mocks/seed"].post;
+
+seedOperation.description =
+  "Genera usuarios, repartidores, productos, pedidos y envios " +
+  "en una transaccion MongoDB. No disponible en produccion.";
+
+const seedResponse =
+  seedOperation.responses["201"] ??
+  seedOperation.responses["200"];
+
+const seedMedia =
+  seedResponse.content["application/json"];
+
+const seedSchema = seedMedia.schema;
+
+const resolveSchema = schema => {
+  if (!schema.$ref) return schema;
+
+  return swaggerSpec.components.schemas[
+    schema.$ref.split("/").pop()
+  ];
+};
+
+const resolvedSeedSchema = resolveSchema(seedSchema);
+
+seedMedia.schema = structuredClone(resolvedSeedSchema);
+
+seedMedia.schema.properties ??= {};
+
+seedMedia.schema.properties.productos = {
+  type: "integer",
+  minimum: 1,
+  maximum: 100
+};
+
+if (seedMedia.example) {
+  seedMedia.example.productos =
+    seedMedia.example.usuarios ?? 1;
+}
+
+for (const resource of [
+  "users", "drivers", "orders", "deliveries"
+]) {
+  const operation =
+    swaggerSpec.paths["/api/mocks/" + resource].get;
+
+  operation.description =
+    "Genera datos ficticios sin persistirlos. " +
+    "Cantidad entera entre 1 y 100. " +
+    "No disponible en produccion.";
+
+  if (resource === "orders" || resource === "deliveries") {
+    operation.description +=
+      " Las referencias son sinteticas y no representan " +
+      "documentos persistidos.";
+  }
+}
+
+swaggerSpec.paths["/api/mocks/deliveries"].get.description +=
+  " Incluye codigo de tracking e historial inicial PENDING.";
+
+swaggerSpec.paths["/api/mocks/orders"].get.description +=
+  " Incluye un producto y un total consistente.";

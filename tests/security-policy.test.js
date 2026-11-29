@@ -328,6 +328,33 @@ const httpCode = `
     );
   }
 
+  const jsonSpec = await api.get(
+    "/api/docs/openapi.json"
+  );
+
+  assert.equal(
+    jsonSpec.status,
+    swaggerEnabled ? 200 : 404
+  );
+
+  if (swaggerEnabled) {
+    assert.equal(jsonSpec.body.openapi, "3.0.3");
+
+    assert.ok(
+      jsonSpec.body.paths["/api/deliveries/{id}/proof"]
+    );
+
+    assert.equal(
+      Boolean(jsonSpec.body.paths["/api/mocks/seed"]),
+      !production
+    );
+
+    assert.equal(
+      Boolean(jsonSpec.body.paths["/api/logger/test"]),
+      !production
+    );
+  }
+
   const init = await api.get(
     "/api/docs/swagger-ui-init.js"
   );

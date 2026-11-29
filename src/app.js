@@ -59,6 +59,11 @@ if (env.SWAGGER_ENABLED) {
       "API REST de ShipNow desarrollada con Node.js, Express y MongoDB.";
   }
 
+  app.get("/api/docs/openapi.json", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    return res.json(exposedSwaggerSpec);
+  });
+
   app.use(
     "/api/docs",
     swaggerUi.serve,
