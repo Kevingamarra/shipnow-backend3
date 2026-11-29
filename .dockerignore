@@ -1,46 +1,19 @@
-# Excluir todo por defecto.
+# Exclude everything by default.
 **
 
-# Archivos necesarios para construir la aplicacion.
+# Include only runtime build inputs.
 !Dockerfile
-!.dockerignore
 !package.json
 !package-lock.json
 !src/
 !src/**
 
-# Dependencias locales.
-**/node_modules
-
-# Variables de entorno y credenciales.
-**/.env
-**/.env.*
-**/*cookies*.txt
-**/*.pem
-**/*.key
-**/*.p12
-**/*.pfx
-**/.npmrc
-
-# Control de versiones.
-**/.git
-**/.gitignore
-
-# Almacenamiento generado en ejecucion.
-**/logs
-**/uploads
-**/*.log
-
-# Testing y cobertura.
-**/tests
-**/coverage
-**/scripts
-
-# Archivos temporales y del sistema.
-**/tmp
-**/temp
-**/*.tmp
-**/*.bak
-**/.DS_Store
-**/.vscode
-**/.idea
+# Exclude sensitive or generated files inside src.
+src/**/.env
+src/**/.env.*
+src/**/*.pem
+src/**/*.key
+src/**/*.log
+src/**/node_modules
+src/**/coverage
+src/**/.DS_Store

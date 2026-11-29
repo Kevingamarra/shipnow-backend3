@@ -70,9 +70,22 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: shipnow:compose
+    image: "${SHIPNOW_IMAGE:-shipnow:compose}"
     init: true
     restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       mongo:
         condition: service_healthy
@@ -83,12 +96,15 @@ services:
       PORT: "4000"
       MONGODB_URI: mongodb://mongo:27017/shipnow_compose?replicaSet=rs0
       JWT_SECRET: "${JWT_SECRET:?Debe definir JWT_SECRET}"
-      JWT_EXPIRES_IN: "1h"
+      JWT_EXPIRES_IN: "${JWT_EXPIRES_IN:-1h}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-}"
       MAIL_ENABLED: "false"
       LOG_LEVEL: info
       LOGS_DIR: /app/logs
       UPLOADS_DIR: /app/uploads
       SWAGGER_ENABLED: "${SWAGGER_ENABLED:-false}"
+      MOCKS_ENABLED: "false"
+      LOGGER_TEST_ENABLED: "false"
     ports:
       - "127.0.0.1:${SHIPNOW_HOST_PORT:-14000}:4000"
     volumes:

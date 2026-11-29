@@ -91,7 +91,7 @@ tests/
 .dockerignore
 .gitignore
 Dockerfile
-compose.yaml
+docker-compose.yml
 .github/workflows/ci.yml
 package.json
 package-lock.json
@@ -1139,7 +1139,7 @@ La imagen contiene el codigo de la aplicacion y las dependencias necesarias para
 
 ### Ejecucion con Docker Compose
 
-El archivo compose.yaml automatiza la construccion y ejecucion
+El archivo docker-compose.yml automatiza la construccion y ejecucion
 de un entorno local de evaluacion en modo production.
 
 No requiere una cuenta de MongoDB Atlas ni un servidor SMTP.
