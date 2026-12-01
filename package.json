@@ -1,7 +1,7 @@
 {
   "name": "shipnow-backend3",
   "version": "1.0.0",
-  "description": "Backend 2 - Diseño y Arquitectura Backend",
+  "description": "ShipNow Backend III - API REST de gestion de pedidos, entregas y tracking, testing, performance y escalabilidad",
   "type": "module",
   "main": "src/server.js",
   "scripts": {

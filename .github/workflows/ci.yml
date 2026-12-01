@@ -79,3 +79,38 @@ jobs:
           git diff --exit-code
           git diff --check
           test -z "$(git status --porcelain)"
+
+  infrastructure:
+    name: Docker infrastructure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Environment information
+        run: |
+          node --version
+          npm --version
+          docker version
+          docker compose version
+
+      - name: Validate infrastructure script
+        run: bash -n scripts/validateInfrastructure.sh
+
+      - name: Validate production infrastructure
+        run: npm run test:infra
+
+      - name: Verify repository integrity
+        run: |
+          git diff --exit-code
+          git diff --check
+          test -z "$(git status --porcelain)"

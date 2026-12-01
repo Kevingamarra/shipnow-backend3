@@ -1,12 +1,17 @@
 # ShipNow - Backend III
 
-## Modulo 8: Performance, escalabilidad y Docker
+## Entrega final: Testing, performance y escalabilidad
 
 API REST desarrollada con Node.js, Express y MongoDB, orientada a la gestion de usuarios, productos, carritos, pedidos, entregas, eventos y tickets.
 
 El proyecto implementa una arquitectura por capas, autenticacion mediante Passport y JWT, autorizacion por roles, documentacion OpenAPI, almacenamiento de archivos, logging, pruebas automatizadas y ejecucion mediante Docker.
 
 La entrega del Modulo 8 incorpora mejoras de rendimiento, escalabilidad, configuracion por entorno y preparacion para despliegue.
+
+
+> Estado de la entrega final: 1269/1269 pruebas automatizadas
+> y 17/17 validaciones de infraestructura aprobadas localmente.
+> Las evidencias del Modulo 8 corresponden a versiones anteriores.
 
 ## Indice
 
@@ -77,6 +82,7 @@ src/
 
 scripts/
   runFunctionalTests.js
+  validateInfrastructure.sh
 
 tests/
   functional/
@@ -86,6 +92,10 @@ tests/
   swagger.test.js
   swagger-health.test.js
   swagger-listings.test.js
+  swagger-deliveries.test.js
+  architecture.test.js
+  delivery-*.test.js
+  tracking-*.test.js
 
 .env.example
 .dockerignore
@@ -245,9 +255,12 @@ La autenticacion utiliza JWT mediante la cookie currentUser.
 - HttpOnly: impide el acceso directo desde JavaScript del navegador.
 - SameSite: lax.
 - Secure: habilitado en produccion.
-- Duracion de la cookie: 3600000 milisegundos (1 hora).
+- Duracion de la cookie: sincronizada con la expiracion configurada del JWT.
 
-La expiracion del JWT se configura mediante JWT_EXPIRES_IN. Actualmente, la duracion de la cookie permanece fija en una hora.
+La expiracion del JWT se configura mediante JWT_EXPIRES_IN.
+La duracion de la cookie se sincroniza con dicha configuracion.
+La autenticacion JWT utiliza exclusivamente el algoritmo HS256.
+La duracion maxima admitida del token es de 30 dias.
 
 En produccion debe utilizarse HTTPS para el manejo seguro de la cookie.
 
@@ -364,9 +377,22 @@ El archivo usercookies.txt contiene informacion de sesion y no debe versionarse.
 
 ### Entregas
 
-| Metodo | Endpoint | Acceso |
-| --- | --- | --- |
-| GET | /api/deliveries | ADMIN |
+| Método | Endpoint | Roles admitidos por la ruta |
+|---|---|---|
+| GET | `/api/deliveries` | ADMIN |
+| POST | `/api/deliveries` | ADMIN |
+| GET | `/api/deliveries/:id` | ADMIN, DRIVER, USER |
+| PATCH | `/api/deliveries/:id` | ADMIN |
+| PATCH | `/api/deliveries/:id/status` | ADMIN, DRIVER |
+| GET | `/api/deliveries/tracking/:code` | ADMIN, DRIVER, USER |
+| GET | `/api/deliveries/:id/history` | ADMIN, DRIVER, USER |
+| PATCH | `/api/deliveries/:id/cancel` | ADMIN |
+| DELETE | `/api/deliveries/:id` | ADMIN |
+| POST | `/api/deliveries/:id/proof` | ADMIN, DRIVER |
+
+Todas las rutas de entregas requieren autenticación.
+Los roles de la tabla son condiciones de entrada; los servicios aplican
+restricciones adicionales de acceso y reglas de negocio.
 
 ### Eventos
 
@@ -415,6 +441,31 @@ Estas operaciones requieren MongoDB configurado como replica set.
 El runner funcional y el entorno Docker de evaluacion incluyen un replica set para reproducir este comportamiento.
 
 El endpoint de seed permanece deshabilitado en produccion.
+
+### Estados y transiciones de entregas
+
+| Estado actual | Transiciones permitidas |
+|---|---|
+| PENDING | CONFIRMED, CANCELLED |
+| CONFIRMED | PREPARING, CANCELLED |
+| PREPARING | IN_TRANSIT, CANCELLED |
+| IN_TRANSIT | OUT_FOR_DELIVERY |
+| OUT_FOR_DELIVERY | DELIVERED, FAILED |
+| FAILED | IN_TRANSIT, CANCELLED |
+| DELIVERED | Ninguna |
+| CANCELLED | Ninguna |
+
+Los estados DELIVERED y CANCELLED son terminales.
+Las operaciones específicas pueden imponer restricciones adicionales.
+
+### Tracking
+
+- Código de tracking inmutable con formato SN seguido de un guion y 16 caracteres hexadecimales en mayúsculas.
+- Índice único parcial para códigos de tracking.
+- Historial de estados con actor, fecha, notas y ubicación.
+- Máximo de 100 eventos de tracking por entrega.
+- Validación de referencias y reglas de transición.
+- Control de versiones en operaciones de actualización.
 
 ## 9. Paginacion y filtros
 
@@ -513,17 +564,19 @@ Los listados de pedidos excluyen productos y comprobantes para reducir el volume
 
 ### Indices incorporados
 
-| Modelo | Indices |
-| --- | ---: |
-| User | 1 |
-| Order | 4 |
-| Delivery | 4 |
-| Product | 5 |
-| Event | 4 |
-| Ticket | 4 |
-| Total | 22 |
+Los modelos definen indices simples y compuestos
+para optimizar filtros, ordenamientos y consultas.
 
-Los indices permiten optimizar filtros, ordenamientos y consultas frecuentes.
+Delivery declara cinco indices explicitos:
+
+- Fecha de creacion e identificador.
+- Estado, fecha de creacion e identificador.
+- Repartidor, fecha de creacion e identificador.
+- Pedido, fecha de creacion e identificador.
+- Codigo de tracking mediante indice unico parcial.
+
+El detalle de los criterios de indexacion de los
+demas modelos se presenta en Indices vigentes.
 
 ### Benchmarks
 
@@ -541,6 +594,20 @@ Los valores representan documentos examinados mediante explain, no tiempos de re
 Las pruebas utilizan indices explicitamente seleccionados para demostrar su eficiencia. No garantizan la seleccion automatica del mismo plan para cualquier distribucion de datos.
 
 Para colecciones de gran volumen puede considerarse paginacion por cursor en lugar de offsets elevados.
+
+### Indices vigentes
+
+| Modelo | Índices y criterios principales |
+|---|---|
+| Delivery | Fecha de creación, estado, repartidor, pedido y tracking único. |
+| Order | Fecha de creación, estado, prioridad y usuario. |
+| Product | Precio, categoría y orden estable por identificador. |
+| Event | Fecha, categoría, estado y ubicación. |
+| Ticket | Usuario, evento, estado y fecha de creación. |
+| User | Email único y rol. |
+
+Las consultas incorporan índices compuestos, paginación, proyecciones
+y lecturas lean cuando corresponde.
 
 ## 11. Gestion de archivos
 
@@ -611,6 +678,22 @@ Reemplazar USER_ID y ORDER_ID por identificadores existentes y utilizar archivos
 La validacion de firma binaria no sustituye un analisis antivirus ni una validacion completa del contenido.
 
 Los archivos aceptados se conservan como documentos asociados a sus registros. Una politica de expiracion, eliminacion definitiva y retencion documental debe definirse segun los requisitos del negocio.
+
+### Comprobantes de entregas
+
+| Método | Endpoint |
+|---|---|
+| POST | `/api/users/:id/documents` |
+| POST | `/api/orders/:id/proof` |
+| POST | `/api/deliveries/:id/proof` |
+
+- Formato multipart/form-data con campo `file`.
+- Formatos admitidos: PDF, JPEG y PNG.
+- Tamaño máximo: 5 MiB por archivo.
+- Nombres generados mediante UUID.
+- Directorios separados para usuarios, pedidos y entregas.
+- Validación de firma de archivo en el servicio de comprobantes de entregas.
+- Máximo de 20 comprobantes por entrega.
 
 ## 12. Health Check
 
@@ -714,9 +797,10 @@ La especificacion utiliza OpenAPI 3.0.3.
 
 Incluye:
 
-- 22 operaciones documentadas en la especificacion completa.
-- 16 operaciones expuestas cuando Swagger se habilita en produccion, tras excluir las seis operaciones internas.
-- 14 esquemas reutilizables.
+- Operaciones definidas en los contratos OpenAPI vigentes.
+- Exclusiones de operaciones internas en produccion.
+- Esquemas reutilizables de solicitudes y respuestas.
+- Contratos actualizados para el dominio de entregas.
 - Los seis listados principales.
 - Parametros de paginacion y filtros.
 - Autenticacion mediante cookie.
@@ -729,31 +813,30 @@ La especificacion cubre las operaciones principales, pero no representa todavia 
 
 ## 16. Testing automatizado
 
-Instalar todas las dependencias, incluyendo las de desarrollo:
+Instalar las dependencias de desarrollo:
 
 ```bash
 npm ci --include=dev --ignore-scripts=false
 npm ls --depth=0
 ```
 
-Las dependencias de desarrollo son necesarias para ejecutar las pruebas.
-No utilizar npm ci --omit=dev para validar el proyecto.
-La instalacion exclusiva de dependencias de produccion se reserva para la imagen Docker.
-
-Ejecutar todas las pruebas:
+Ejecutar las seis suites automatizadas:
 
 ```bash
 npm test
 ```
 
-Ejecutar suites individuales:
+| Comando | Suite | Pruebas aprobadas en la validación registrada |
+|---|---|---:|
+| `npm run test:config` | Configuración | 75 |
+| `npm run test:functional` | Mocha, Chai y Supertest | 662 |
+| `npm run test:swagger` | Contratos OpenAPI | 48 |
+| `npm run test:security` | Políticas de seguridad | 24 |
+| `npm run test:architecture` | Arquitectura | 15 |
+| `npm run test:delivery` | Dominio y persistencia de entregas | 445 |
+| `npm test` | Total de las seis suites | 1269 |
 
-```bash
-npm run test:config
-npm run test:functional
-npm run test:swagger
-npm run test:security
-```
+Las validaciones de infraestructura se contabilizan por separado.
 
 ### Aislamiento
 
@@ -771,76 +854,62 @@ No se requiere iniciar manualmente la API ni configurar MongoDB Atlas.
 
 Al finalizar se cierran los recursos temporales y se eliminan los directorios de prueba.
 
-### Resultados de la entrega
+### Validacion de infraestructura
 
-| Suite | Pruebas aprobadas |
-| --- | ---: |
-| Configuracion | 58 |
-| Funcionales | 261 |
-| Swagger | 25 |
-| Seguridad | 24 |
-| Total | 368 |
+Requiere Docker Engine y Docker Compose disponibles.
 
-La regresion final registro 368 pruebas aprobadas, sin fallos ni pruebas omitidas reportadas.
+```bash
+npm run test:infra
+```
 
-La suite funcional utiliza Mocha, Chai y Supertest. Las suites de configuracion, Swagger y seguridad utilizan Node.js Test Runner.
+El script utiliza un entorno temporal aislado y valida
+la infraestructura sin utilizar la base de datos real.
 
-El resultado representa pruebas ejecutadas, no un porcentaje de cobertura de codigo.
+### Resultados de la entrega final
+
+| Control | Resultado registrado |
+|---|---|
+| Testing automatizado | 1269/1269 |
+| Pruebas fallidas | 0 |
+| Infraestructura | 17/17 |
+| Sintaxis JavaScript | 150/150 |
+| Vulnerabilidades de dependencias completas | 0 |
+| Vulnerabilidades de producción | 0 |
+
+Los resultados corresponden a las validaciones locales registradas.
+No representan una nueva ejecución ni una certificación de seguridad.
 
 ### Auditoria de dependencias
 
 ```bash
-npm audit
-npm audit --omit=dev
+npm audit --audit-level=low
+npm audit --omit=dev --audit-level=low
 ```
 
-Durante la validacion final no se detectaron vulnerabilidades npm en las dependencias auditadas.
-
-Este resultado corresponde al momento de la auditoria y puede cambiar con nuevas publicaciones de seguridad.
+Los resultados corresponden al momento de la auditoria.
 
 ### Integracion continua con GitHub Actions
 
-El workflow .github/workflows/ci.yml define el proceso ShipNow CI.
+El workflow ShipNow CI contiene dos jobs independientes:
 
-Se ejecuta ante pushes a main, pull requests dirigidos a main
-y ejecuciones manuales mediante workflow_dispatch.
+- testing: seis suites, sintaxis, auditorias e integridad.
+- infrastructure: validacion real mediante Docker Compose.
 
-El entorno utiliza Ubuntu 24.04 y Node.js 22, con cache de npm
-y un tiempo maximo de ejecucion de 20 minutos.
+Ambos utilizan Ubuntu 24.04 y Node.js 22.
+El job de infraestructura tiene un limite de 30 minutos.
 
-El pipeline realiza las siguientes operaciones:
+La configuracion YAML actualizada fue validada localmente.
+La ejecucion remota de esta version permanece pendiente.
 
-1. Descarga del repositorio sin persistir credenciales.
-2. Configuracion de Node.js y npm.
-3. Instalacion reproducible de dependencias y devDependencies.
-4. Verificacion de dependencias instaladas.
-5. Validacion de sintaxis JavaScript.
-6. Ejecucion de las pruebas de configuracion.
-7. Ejecucion de las pruebas funcionales.
-8. Ejecucion de las pruebas Swagger.
-9. Ejecucion de las pruebas de seguridad.
-10. Auditoria completa y de produccion de dependencias.
-11. Verificacion de integridad del repositorio.
+Las ejecuciones anteriores se conservan en la seccion 18.
 
-El workflow utiliza permisos de lectura y cancela ejecuciones
-anteriores del mismo workflow y referencia cuando corresponde.
-
-No requiere credenciales de MongoDB Atlas ni de SMTP.
-El runner funcional utiliza una base de datos temporal y
-genera su propio secreto JWT.
-
-La instalacion, las pruebas y las auditorias fueron verificadas
-localmente. La ejecucion remota fue aprobada: [GitHub Actions #1](https://github.com/Kevingamarra/shipnow-backend3/actions/runs/46168959880).
-
-Historial de ejecuciones:
-
-https://github.com/Kevingamarra/shipnow-backend3/actions
+Historial: https://github.com/Kevingamarra/shipnow-backend3/actions
 
 ## 17. Docker
 
 ### Caracteristicas de la imagen
 
-- Imagen base node:22-bookworm-slim.
+- Construccion multi-stage con imagen base node:22-bookworm-slim.
 - Instalacion mediante npm ci --omit=dev.
 - Dependencias de produccion exclusivamente.
 - Usuario node sin privilegios root.
@@ -1261,6 +1330,11 @@ las medidas adicionales indicadas en la seccion 19.
 
 ## 18. Resultados de validacion del Modulo 8
 
+> Evidencias historicas de versiones anteriores del proyecto.
+> Los resultados vigentes de la entrega final se encuentran
+> en la seccion 16 de testing automatizado.
+
+
 Fecha de validacion: 25 de noviembre de 2026.
 
 Entorno evaluado: macOS ARM64, Node.js 22.19.0, npm 10.9.3 y Docker Engine 29.9.3.
@@ -1468,8 +1542,8 @@ Antes de publicar el servicio en Internet se recomienda:
 
 - Revisar autenticacion y autorizacion de las operaciones comerciales publicas.
 - Configurar HTTPS y un proxy inverso.
-- Restringir CORS a los origenes autorizados.
-- Incorporar rate limiting y controles contra abuso.
+- Configurar y verificar los origenes autorizados mediante CORS_ORIGINS.
+- Verificar y reforzar los limites de solicitudes y los controles contra abuso segun el entorno de despliegue.
 - Utilizar MongoDB con autenticacion y credenciales de acceso restringido.
 - Gestionar secretos mediante mecanismos seguros de infraestructura.
 - Definir backups y politicas de retencion de documentos.
@@ -1507,4 +1581,182 @@ https://github.com/Kevingamarra/shipnow-backend3
 
 Backend III - Testing y Escalabilidad.
 
-Entrega correspondiente al Modulo 8: Performance, escalabilidad y Docker.
+Entrega final de Backend III: Testing, performance y escalabilidad.
+
+---
+
+<!-- SHIPNOW-FINAL-TECHNICAL-START -->
+
+## Anexo técnico — Estado consolidado de la entrega
+
+Este anexo registra el estado técnico actualizado del proyecto.
+Los resultados anteriores se conservan como evidencia histórica.
+
+### Identificación del proyecto
+
+- Proyecto: ShipNow Backend III.
+- Paquete: `shipnow-backend3`.
+- Versión: `1.0.0`.
+- Arquitectura: API REST organizada por capas.
+- Runtime de referencia: Node.js 22.
+- Persistencia: MongoDB mediante Mongoose.
+
+### Arquitectura y responsabilidades
+
+| Directorio | Responsabilidad |
+|---|---|
+| `src/config` | Configuración de entorno, MongoDB, Passport, Swagger y uploads. |
+| `src/routes` | Definición de rutas HTTP y middlewares. |
+| `src/controllers` | Coordinación de solicitudes y respuestas. |
+| `src/services` | Reglas de negocio y autorización de dominio. |
+| `src/repositories` | Acceso a datos y operaciones de persistencia. |
+| `src/models` | Esquemas, referencias, validaciones e índices. |
+| `src/middlewares` | Autenticación, autorización, seguridad, logging y errores. |
+| `src/dto` | Transformación de respuestas. |
+| `src/constants` | Roles, estados y transiciones del dominio. |
+| `src/utils` | Validaciones y utilidades compartidas. |
+| `src/docs` | Contratos OpenAPI. |
+| `tests` | Pruebas automatizadas. |
+| `scripts` | Ejecución funcional y validación de infraestructura. |
+
+### Configuración de entorno
+
+| Variable | Descripción |
+|---|---|
+| `NODE_ENV` | development, test o production. |
+| `PORT` | Puerto entero entre 1 y 65535. |
+| `MONGODB_URI` | URI de conexión MongoDB. |
+| `JWT_SECRET` | Secreto obligatorio; mínimo 32 bytes en producción. |
+| `JWT_EXPIRES_IN` | Duración positiva con unidad s, m, h, d o w; máximo 30 días. |
+| `CORS_ORIGINS` | Orígenes HTTP/HTTPS exactos separados por comas; HTTPS en producción. |
+| `UPLOADS_DIR` | Directorio de almacenamiento de archivos. |
+| `LOGS_DIR` | Directorio de registros. |
+| `LOG_LEVEL` | Nivel mínimo de logging. |
+| `MAIL_ENABLED` | Habilitación del servicio de correo. |
+| `MAIL_SECURE` | Configuración de transporte SMTP seguro. |
+| `MAIL_HOST` | Servidor SMTP. |
+| `MAIL_PORT` | Puerto SMTP. |
+| `MAIL_USER` | Usuario SMTP. |
+| `MAIL_PASS` | Credencial SMTP. |
+| `MAIL_FROM` | Remitente de correo. |
+| `SWAGGER_ENABLED` | Habilitación explícita de Swagger. |
+
+Utilizar `.env.example` como referencia y no versionar credenciales reales.
+
+### Autenticación y seguridad HTTP
+
+- Passport Local para registro e inicio de sesión.
+- Passport JWT con algoritmo HS256 exclusivo.
+- Cookie HttpOnly denominada `currentUser`.
+- Duración de cookie sincronizada con `JWT_EXPIRES_IN`.
+- Validación centralizada de variables de entorno.
+- CORS mediante orígenes permitidos.
+- Protección del origen de solicitudes.
+- Cabeceras HTTP de seguridad.
+- Deshabilitación de la cabecera X-Powered-By.
+- Cuerpo JSON limitado a 100 KB.
+- Manejo centralizado de errores.
+
+Roles disponibles: `ADMIN`, `ORGANIZER`, `USER` y `DRIVER`.
+
+La autorización depende de cada recurso. No todas las rutas heredadas
+de productos, carritos y pedidos requieren autenticación.
+
+### Sesiones
+
+| Método | Endpoint |
+|---|---|
+| POST | `/api/sessions/register` |
+| POST | `/api/sessions/login` |
+| GET | `/api/sessions/current` |
+| POST | `/api/sessions/logout` |
+
+### Documentación OpenAPI
+
+- Especificación OpenAPI 3.0.3.
+- Interfaz Swagger: `/api/docs`.
+- Contrato JSON: `/api/docs/openapi.json`.
+- Autenticación documentada mediante cookieAuth.
+- Swagger deshabilitado por defecto en producción.
+- Si se habilita en producción, excluye rutas internas de mocks y logger.
+
+### Endpoints internos
+
+- `/api/mocks/*`: generación de datos ficticios y seed.
+- `/api/logger/test`: validación del sistema de logging.
+- Ambos grupos están deshabilitados en producción.
+- `/api/health`: comprobación de disponibilidad.
+
+### Testing automatizado
+
+| Comando | Suite | Pruebas aprobadas en la validación registrada |
+|---|---|---:|
+| `npm run test:config` | Configuración | 75 |
+| `npm run test:functional` | Mocha, Chai y Supertest | 662 |
+| `npm run test:swagger` | Contratos OpenAPI | 48 |
+| `npm run test:security` | Políticas de seguridad | 24 |
+| `npm run test:architecture` | Arquitectura | 15 |
+| `npm run test:delivery` | Dominio y persistencia de entregas | 445 |
+| `npm test` | Total de las seis suites | 1269 |
+
+Las validaciones de infraestructura se contabilizan por separado.
+
+### Infraestructura Docker
+
+- Dockerfile multi-stage basado en node:22-bookworm-slim.
+- Instalación exclusiva de dependencias de producción en la imagen.
+- Usuario de ejecución no root.
+- Código fuente y dependencias protegidos contra escritura.
+- Healthcheck HTTP integrado.
+- Exclusión de archivos sensibles mediante .dockerignore.
+
+### Docker Compose
+
+- Archivo: `docker-compose.yml`.
+- MongoDB 8.0 con Replica Set rs0.
+- Servicio mongo-init para inicialización del Replica Set.
+- Inicio de la API condicionado a la disponibilidad de MongoDB.
+- Filesystem de la API de solo lectura.
+- Eliminación de capacidades Linux y no-new-privileges.
+- Directorio temporal mediante tmpfs.
+- Red interna de base de datos.
+- MongoDB sin publicación de puertos.
+- API publicada en loopback; puerto predeterminado 14000.
+- Volúmenes persistentes para MongoDB, uploads y logs.
+- Rotación de logs del contenedor.
+
+Para iniciar el entorno, configurar un JWT_SECRET válido y ejecutar:
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+La infraestructura incluida utiliza un Replica Set de un solo nodo.
+No constituye por sí sola una instalación de alta disponibilidad.
+
+### Integración continua
+
+El workflow `.github/workflows/ci.yml` contiene dos jobs:
+
+- Testing automatizado.
+- Validación de infraestructura de producción.
+
+La infraestructura se valida mediante `npm run test:infra`.
+La ejecución remota del workflow actualizado queda pendiente de comprobación.
+
+### Evidencias de validación
+
+| Control | Resultado registrado |
+|---|---|
+| Testing automatizado | 1269/1269 |
+| Pruebas fallidas | 0 |
+| Infraestructura | 17/17 |
+| Sintaxis JavaScript | 150/150 |
+| Vulnerabilidades de dependencias completas | 0 |
+| Vulnerabilidades de producción | 0 |
+
+Los resultados corresponden a las validaciones locales registradas.
+No representan una nueva ejecución ni una certificación de seguridad.
+
+<!-- SHIPNOW-FINAL-TECHNICAL-END -->
