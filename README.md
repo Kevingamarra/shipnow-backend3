@@ -899,7 +899,23 @@ Ambos utilizan Ubuntu 24.04 y Node.js 22.
 El job de infraestructura tiene un limite de 30 minutos.
 
 La configuracion YAML actualizada fue validada localmente.
-La ejecucion remota de esta version permanece pendiente.
+La ejecución remota del workflow actualizado fue aprobada
+en [GitHub Actions #4](https://github.com/Kevingamarra/shipnow-backend3/actions/runs/46956399417).
+
+| Validación remota | Resultado | Duración |
+| --- | --- | --- |
+| Testing and security | Aprobado | 37 segundos |
+| Docker infrastructure | Aprobado | 1 minuto y 25 segundos |
+| Resultado general | 2/2 jobs aprobados | 1 minuto y 33 segundos |
+
+- Rama validada: `main`.
+- Commit validado: `8095a571256397902ae755c099adf4c82fa5d294`.
+- Ejecución: `46956399417`.
+- Estado general: `Success`.
+- Fecha: 2 de diciembre de 2026.
+- Entorno de testing aislado, sin credenciales reales de MongoDB Atlas.
+- Dos advertencias no bloqueantes por la obsolescencia del runtime
+  Node.js 20 de `actions/checkout@v4` y `actions/setup-node@v4`.
 
 Las ejecuciones anteriores se conservan en la seccion 18.
 
@@ -1743,7 +1759,15 @@ El workflow `.github/workflows/ci.yml` contiene dos jobs:
 - Validación de infraestructura de producción.
 
 La infraestructura se valida mediante `npm run test:infra`.
-La ejecución remota del workflow actualizado queda pendiente de comprobación.
+La ejecución remota del workflow actualizado fue aprobada:
+[GitHub Actions #4](https://github.com/Kevingamarra/shipnow-backend3/actions/runs/46956399417),
+sobre el commit `8095a57` de la rama `main`,
+con 2/2 jobs aprobados.
+
+La corrección del entorno CI fue validada previamente
+mediante las 1269 pruebas automatizadas locales,
+sin modificar el código fuente, las pruebas ni las dependencias.
+La validación de infraestructura remota también fue exitosa.
 
 ### Evidencias de validación
 
