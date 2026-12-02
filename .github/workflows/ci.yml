@@ -22,6 +22,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
+    env:
+      NODE_ENV: test
+      PORT: '4000'
+      MONGODB_URI: mongodb://127.0.0.1:1/shipnow_test
+      JWT_SECRET: shipnow-ci-test-only-not-a-production-secret
+      JWT_EXPIRES_IN: 1h
+      MAIL_ENABLED: 'false'
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
